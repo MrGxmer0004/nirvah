@@ -6,6 +6,15 @@ Built for the Sarvam Year End Hackathon, track: Stop Procrastinating.
 
 **Live app:** https://nirvah-eight.vercel.app
 
+## Why it matters
+
+Tools for getting things done are mostly made for work. Requests from family and friends come up in a phone call, with no deadline and nobody to follow up. We say yes, put it off and forget, and the person who asked feels awkward asking again.
+
+Nirvah is an agent for only those requests. Two things make it different from a reminder or a to do list:
+
+* **It finds what is in the way.** If something blocks the task, such as someone being away, it writes a message to clear that too.
+* **It closes the loop.** A task is finished only when the person who asked has been told, in a voice reply they can listen to.
+
 ## How it works
 
 1. **Say it.** Hold the button and speak, or type, in Hindi, English or a mix.
@@ -21,6 +30,8 @@ Built for the Sarvam Year End Hackathon, track: Stop Procrastinating.
 | Saaras v4 | Turns your speech into text | `src/app/api/transcribe` |
 | Sarvam 105B | Works out the task, writes the messages and the reply | `src/lib/understand.ts`, `src/lib/reply.ts` |
 | Bulbul v4 Flash | Speaks the reply | `src/lib/speak.ts` |
+
+Speak a task and all three do their part: speech in, understanding, speech out. If you type instead, only the first step is skipped. Mixed Hindi and English works because Saaras and Sarvam 105B handle it directly, with no translation step in between.
 
 ## Run it yourself
 
