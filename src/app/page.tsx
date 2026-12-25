@@ -17,6 +17,11 @@ const STATUS: Record<TaskState, string> = {
   closed: "They know",
 };
 
+function statusOf(task: SavedTask): string {
+  const state = taskState(task);
+  return state === "needs_approval" && task.steps.length === 0 ? "Only you can do this one" : STATUS[state];
+}
+
 export default function Home() {
   const tasks = useTasks();
   const openId = useOpenTaskId();
@@ -81,7 +86,7 @@ function TaskList({ title, tasks }: { title: string; tasks: SavedTask[] }) {
               <span className="block font-semibold">
                 {task.understood.askedBy?.name}: {task.understood.summary}
               </span>
-              <span className="block text-soft">{STATUS[taskState(task)]}</span>
+              <span className="block text-soft">{statusOf(task)}</span>
             </button>
           </li>
         ))}

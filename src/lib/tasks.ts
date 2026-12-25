@@ -13,7 +13,8 @@ export interface SavedTask {
   steps: SavedStep[];
   language: LanguageCode;     // reply language, "hi-IN" unless the user changes it
   replyText: string | null;   // audio stays in page memory, never in storage
-  closedAt: string | null;    // set when the user taps "Told them"
+  doneByUser?: boolean;       // set by "I've done it", for a task that needs no message
+  closedAt: string | null;    // set when the person who asked has been told
 }
 
 export const STORAGE_KEY = "nirvah.tasks.v1";
@@ -27,16 +28,19 @@ export function newTask(transcript: string, understood: Understood): SavedTask {
     steps: understood.steps.map((step) => ({ ...step, id: crypto.randomUUID(), phone: "", state: "draft" })),
     language: "hi-IN",
     replyText: null,
+    doneByUser: false,
     closedAt: null,
   };
 }
 
 /** The only place that decides where a task stands. */
-export function taskState(task: Pick<SavedTask, "steps" | "closedAt">): TaskState {
+export function taskState(task: Pick<SavedTask, "steps" | "doneByUser" | "closedAt">): TaskState {
   if (task.closedAt) return "closed";
+  // Nobody was asked, so only the user can say it is done. Empty is never "confirmed".
+  if (task.steps.length === 0) return task.doneByUser ? "ready_to_tell" : "needs_approval";
   const is = (...states: StepState[]) => (step: SavedStep) => states.includes(step.state);
   if (task.steps.some(is("declined"))) return "stuck";
-  if (task.steps.length > 0 && task.steps.every(is("confirmed"))) return "ready_to_tell";
+  if (task.steps.every(is("confirmed"))) return "ready_to_tell";
   if (task.steps.some(is("sent", "confirmed"))) return "waiting";
   return "needs_approval";
 }
@@ -73,6 +77,11 @@ export function updateStep(task: SavedTask, stepId: string, action: StepAction):
   return { ...task, steps: task.steps.map((step) => (step.id === stepId ? applyToStep(step, action) : step)) };
 }
 
+/** "I've done it", for a task where nobody had to be asked. */
+export function markDoneByUser(task: SavedTask): SavedTask {
+  return task.steps.length === 0 && !task.closedAt ? { ...task, doneByUser: true } : task;
+}
+
 export function closeTask(task: SavedTask): SavedTask {
   return taskState(task) === "ready_to_tell" ? { ...task, closedAt: new Date().toISOString() } : task;
 }
@@ -84,5 +93,6 @@ export function confirmedFacts(task: SavedTask): string[] {
     ...task.steps
       .filter((step) => step.state === "confirmed")
       .map((step) => `Confirmed: ${step.to} said yes to "${step.text}"`),
+    ...(task.steps.length === 0 && task.doneByUser ? ["Confirmed: the user has done it themselves"] : []),
   ];
 }

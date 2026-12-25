@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { buildSmsLink } from "@/lib/sms";
 import type { SavedStep, StepAction } from "@/lib/tasks";
+import { SentQuestion } from "./SentQuestion";
 import { Button, Card, buttonStyles, fieldStyle } from "./ui";
 
 export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (action: StepAction) => void }) {
@@ -64,20 +65,14 @@ export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (ac
       )}
 
       {step.state === "approved" && asking && (
-        <div role="status" className="flex flex-col gap-3">
-          <p className="text-xl font-semibold">{copied ? "Copied. Sent it?" : "Sent?"}</p>
-          <div className="grid grid-cols-2 gap-3">
-            <Button
-              onClick={() => {
-                setAsking(false);
-                setCopied(false);
-              }}
-            >
-              Not yet
-            </Button>
-            <Button look="main" onClick={() => onAction({ type: "sent" })}>Yes</Button>
-          </div>
-        </div>
+        <SentQuestion
+          copied={copied}
+          onYes={() => onAction({ type: "sent" })}
+          onNotYet={() => {
+            setAsking(false);
+            setCopied(false);
+          }}
+        />
       )}
 
       {step.state === "sent" && (

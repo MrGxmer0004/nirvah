@@ -29,7 +29,7 @@ export function CheckScreen({
           ))}
         </dl>
       </Card>
-      <Button look="main" onClick={onRight}>Yes, show the messages</Button>
+      <Button look="main" onClick={onRight}>{understood.steps.length ? "Yes, show the messages" : "Yes, that's right"}</Button>
       <Button look="quiet" onClick={onWrong}>No, change what I said</Button>
     </div>
   );

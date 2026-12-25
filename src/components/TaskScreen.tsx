@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { changeTask } from "@/lib/taskStore";
-import { closeTask, taskState, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
+import { changeTask, openTask } from "@/lib/taskStore";
+import { closeTask, markDoneByUser, taskState, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
 import { EditMessage, MessageCard } from "./MessageCard";
 import { TellScreen } from "./TellScreen";
 import { Button, Card } from "./ui";
@@ -46,7 +46,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-3xl leading-tight font-bold">{task.steps.length ? TITLES[state] : "No message needed"}</h1>
+        <h1 className="text-3xl leading-tight font-bold">{task.steps.length ? TITLES[state] : "Only you can do this one"}</h1>
         <p className="mt-1 text-soft">For {name}: {task.understood.summary}</p>
       </div>
       {task.steps.map((step) => (
@@ -57,10 +57,16 @@ export function TaskScreen({ task }: { task: SavedTask }) {
         />
       ))}
       {task.steps.length === 0 && !adding && (
-        <Card className="flex flex-col gap-4">
-          <p>You didn&apos;t mention anyone who has to help. If someone can, write to them.</p>
-          <Button look="main" onClick={() => setAdding(true)}>Write a message</Button>
-        </Card>
+        <>
+          <Card className="flex flex-col gap-4">
+            <p>When it&apos;s done, {name} gets to hear about it.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <Button onClick={() => openTask("")}>Not yet</Button>
+              <Button look="main" onClick={() => changeTask(task.id, markDoneByUser)}>I&apos;ve done it</Button>
+            </div>
+          </Card>
+          <Button look="quiet" onClick={() => setAdding(true)}>Write a message</Button>
+        </>
       )}
       {adding && (
         <EditMessage

@@ -5,6 +5,7 @@ import { post, problemText } from "@/lib/api";
 import { confirmedFacts, type SavedTask } from "@/lib/tasks";
 import type { LanguageCode } from "@/lib/types";
 import { ReplyCard } from "./ReplyCard";
+import { SendReply } from "./SendReply";
 import { Button, Problem } from "./ui";
 
 interface Reply { text: string; audioBase64: string | null }
@@ -32,6 +33,7 @@ export function TellScreen({
   if (!asker) return null;
   const key = `${task.id}:${task.language}`;
   const reply = made.get(key);
+  const replyText = reply?.text ?? task.replyText;
 
   async function make() {
     if (working || !asker) return;
@@ -79,6 +81,7 @@ export function TellScreen({
           </Button>
         </>
       )}
+      {replyText && <SendReply key={replyText} name={asker.name} text={replyText} onSent={onTold} />}
     </div>
   );
 }
