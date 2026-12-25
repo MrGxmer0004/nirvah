@@ -1,13 +1,54 @@
 # Nirvah
 
-Finish what the people close to you ask you to do. Built for the Sarvam Year-End Hackathon.
+Nirvah helps you finish what family and friends ask you to do. You say it once, it writes the messages that get it done, and the person who asked hears back in a spoken reply.
 
-## Run it
+Built for the Sarvam Year End Hackathon, track: Stop Procrastinating.
+
+**Live app:** https://nirvah-eight.vercel.app
+
+## How it works
+
+1. **Say it.** Hold the button and speak, or type, in Hindi, English or a mix.
+2. **Check it.** Nirvah shows who asked, what they need, by when, and what is in the way.
+3. **Approve it.** It writes a message to each person who can help. Nothing goes out until you approve it and press send in your own messages app.
+4. **Mark the answer.** Tap "They said yes" or "They can't" when you hear back.
+5. **Close it.** Nirvah makes a voice reply in Hindi or English. The task closes once you have told the person who asked.
+
+## Sarvam models used
+
+| Model | What it does here | Code |
+|---|---|---|
+| Saaras v4 | Turns your speech into text | `src/app/api/transcribe` |
+| Sarvam 105B | Works out the task, writes the messages and the reply | `src/lib/understand.ts`, `src/lib/reply.ts` |
+| Bulbul v4 Flash | Speaks the reply | `src/lib/speak.ts` |
+
+## Run it yourself
+
+You need Node.js 20.9 or newer and a Sarvam API key.
 
 ```bash
+git clone https://github.com/MrGxmer0004/nirvah.git
+cd nirvah
 npm install
-cp .env.example .env.local   # then add your Sarvam API key
+cp .env.example .env.local
+```
+
+Open `.env.local` and put your key after `SARVAM_API_KEY=`. Then start the app:
+
+```bash
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000 and allow the microphone when the browser asks. You can also type.
+
+To put it online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable.
+
+## Your data
+
+Tasks are saved only in your browser. What you say or type goes to Sarvam to be processed. The API key stays on the server.
+
+## Not done yet
+
+* You mark every "yes" by hand.
+* Tasks do not sync between devices.
+* The spoken reply is in Hindi or English only.
