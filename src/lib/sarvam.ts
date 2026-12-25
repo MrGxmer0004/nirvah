@@ -62,6 +62,7 @@ export async function chatJson(system: string, user: string, name: string, schem
       { role: "user", content: user },
     ],
     max_tokens: 3000,
+    temperature: 0, // the same recap should give the same task
     reasoning_effort: "low",
     response_format: { type: "json_schema", json_schema: { name, strict: true, schema } },
   });

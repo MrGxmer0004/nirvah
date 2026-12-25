@@ -9,7 +9,8 @@ Rules:
 - askedBy is the person who made the request. If the recap does not say who asked
   but the task is clearly for a named person's need, askedBy is that person, not
   someone who is only mentioned as away or busy.
-- If nobody else asked for anything, or the user wants something for themselves,
+- If nobody else asked for anything, or the user wants something for themselves
+  ("for me", "mere liye", "मेरे लिए") and names nobody who asked,
   set hasRequest to false, askedBy, dueSpoken and blocker to null, summary to ""
   and steps to [].
 - relation: Mummy, Papa, Maa or Dad is parent. Siblings, grandparents, cousins,
@@ -19,13 +20,16 @@ Rules:
 - dueSpoken copies the date words exactly as spoken, together with the small word
   after them: "kal tak", "Friday ko". Never work out a date. If none, null.
 - blocker is something said in the recap that stops the task or gets in its way,
-  in a few English words: someone is away, the user does not have the thing,
-  nobody can go. Call the user "you" here. If nothing like that was said, null. Never invent one.
+  in a few English words, such as a person being away or a thing being with
+  someone else. Say only what was said and add no conclusion of your own. Call the
+  user "you" here. If nothing like that was said, null. Never invent one.
 - steps are the messages that get the task done, at most 3, and one per recipient.
   "main" is a message that asks for the thing itself, for example to a shop that
   must prepare or supply it. "clear_blocker" is a message to a person who can
-  remove the blocker, for example collect it or hand it over. If something must
-  come from a shop and someone else will collect it, write one message to each.
+  remove the blocker, for example collect it or hand it over.
+- When the thing comes from a shop (medical, dukaan, tailor), always write two
+  messages if someone else collects it: "main" to the shop, so that it is ready,
+  and "clear_blocker" to the person who collects it.
   When only one person has to act, write one message.
 - If the user has to give or send something to the recipient, the text offers it
   or says it is coming. It does not ask the recipient for it.
@@ -37,6 +41,8 @@ Rules:
   a question, to do their part. It never uses the recipient's own name for them. Do not repeat the recap word for word. Mention the date if one was
   said. Do not ask for something the recap already answers. If a needed detail is
   missing, ask the recipient for it.
+- The recap may be partly in Devanagari. Write names and dueSpoken in Roman
+  letters all the same.
 - Write in simple Hinglish in Roman letters, the way a young Indian texts, unless
   the recap is fully in English. Short and polite, in the user's voice. Do not use
   verb forms that show the user's gender, such as "karunga" or "karungi".
