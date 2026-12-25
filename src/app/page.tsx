@@ -1,7 +1,9 @@
+import { APP_NAME } from "@/lib/config";
+
 export default function Home() {
   return (
     <main>
-      <div>Hello world!</div>
+      <h1>{APP_NAME}</h1>
     </main>
   );
 }
