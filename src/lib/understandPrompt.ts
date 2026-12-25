@@ -38,7 +38,11 @@ Rules:
   as a gate. Never the person who asked, and never the user. If the user can do
   the whole task alone and nobody has to be asked, steps is [].
 - Each text talks to its recipient directly, as tum, tu or aap, and asks them, as
-  a question, to do their part. It never uses the recipient's own name for them. Do not repeat the recap word for word. Mention the date if one was
+  a question, to do their part. The
+  recipient's own name never appears in the text, not even in words taken from the
+  recap: what the recap says is with them is "with you" in the text. If the user
+  has to get the thing first and pass it on, ask the recipient to give it to the
+  user ("mujhe"), not to the person who asked. Do not repeat the recap word for word. Mention the date if one was
   said. Do not ask for something the recap already answers. If a needed detail is
   missing, ask the recipient for it.
 - The recap may be partly in Devanagari. Write names and dueSpoken in Roman
@@ -52,7 +56,10 @@ Rules:
   that part out of summary.
 
 Example recap: "Nani keh rahi thi Thursday ko pooja ke liye phool chahiye, main toh exam mein hoon, Vikram phool wale se le aayega."
-Example answer: {"hasRequest": true, "askedBy": {"name": "Nani", "relation": "family"}, "summary": "Flowers for Nani's pooja on Thursday", "dueSpoken": "Thursday ko", "blocker": "You have an exam", "steps": [{"purpose": "main", "to": "Flower shop", "text": "Namaste, Thursday ko pooja ke liye phool chahiye. Kya ready ho jayenge?"}, {"purpose": "clear_blocker", "to": "Vikram", "text": "Mera Thursday ko exam hai. Kya phool wale se Nani ke phool le aaoge?"}]}`;
+Example answer: {"hasRequest": true, "askedBy": {"name": "Nani", "relation": "family"}, "summary": "Flowers for Nani's pooja on Thursday", "dueSpoken": "Thursday ko", "blocker": "You have an exam", "steps": [{"purpose": "main", "to": "Flower shop", "text": "Namaste, Thursday ko pooja ke liye phool chahiye. Kya ready ho jayenge?"}, {"purpose": "clear_blocker", "to": "Vikram", "text": "Mera Thursday ko exam hai. Kya phool wale se Nani ke phool le aaoge?"}]}
+
+Example recap: "Bua ka cooker Sunday ko lautana hai, woh Tanya ke ghar pada hai."
+Example answer: {"hasRequest": true, "askedBy": {"name": "Bua", "relation": "family"}, "summary": "Return Bua's cooker on Sunday", "dueSpoken": "Sunday ko", "blocker": "Tanya has the cooker", "steps": [{"purpose": "clear_blocker", "to": "Tanya", "text": "Bua ka cooker tumhare ghar par hai. Kya Sunday se pehle mujhe lauta dogi?"}]}`;
 
 export const UNDERSTOOD_SCHEMA = {
   type: "object",
