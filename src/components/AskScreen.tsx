@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { post, problemText } from "@/lib/api";
 import type { Understood } from "@/lib/types";
+import { HoldToSpeak } from "./HoldToSpeak";
 import { Button, Problem, fieldStyle } from "./ui";
 
 const MAX_LENGTH = 1000;
@@ -64,6 +65,14 @@ export function AskScreen({
         onChange={(event) => {
           setText(event.target.value);
           setNothing("");
+        }}
+      />
+      <HoldToSpeak
+        disabled={working}
+        onProblem={setProblem}
+        onText={(spoken) => {
+          setNothing("");
+          setText((typed) => (typed.trim() ? `${typed.trim()} ${spoken}` : spoken).slice(0, MAX_LENGTH));
         }}
       />
       {problem && <Problem>{problem}</Problem>}
