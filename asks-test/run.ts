@@ -7,8 +7,10 @@ import { POST as answer } from "../src/app/api/asks/[id]/route";
 import { GET as list, POST as send } from "../src/app/api/asks/route";
 import { POST as makeOwner } from "../src/app/api/owner/route";
 import { GET as status } from "../src/app/api/status/[statusCode]/route";
+import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
+import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
-import { confirmedFacts, taskState, type SavedTask } from "../src/lib/tasks";
+import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, taskFromAsk, taskState, type SavedTask } from "../src/lib/tasks";
 
 // These tests write asks, so they must never reach a real database.
 for (const [name, value] of Object.entries(process.env)) {
@@ -150,6 +152,19 @@ test("a yes needs a time, and answers only move forward", async () => {
   await read(await act(ownerKey, id, { action: "accept" }), 409);
 });
 
+test("an accepted ask can still be declined, and then stays declined", async () => {
+  const { ownerKey, askCode } = await newOwner();
+  const statusCode = await sendAsk(askCode);
+  const [{ id }] = await asksOf(ownerKey);
+  await read(await act(ownerKey, id, { action: "accept" }));
+  await read(await act((await newOwner()).ownerKey, id, { action: "decline" }), 404); // someone else's key
+  await read(await act(ownerKey, id, { action: "decline", replyText: "Call me first." }));
+  const page = await read(await statusOf(statusCode));
+  assert.deepEqual([page.status, page.promisedAt, page.replyText], ["declined", null, "Call me first."]);
+  for (const action of ["accept", "done"]) await read(await act(ownerKey, id, { action }), 409);
+  await read(await act(ownerKey, id, { action: "change_time", promisedAt: MONDAY }), 409);
+});
+
 test("bad asks are refused", async () => {
   const { askCode } = await newOwner();
   const bad = [
@@ -208,6 +223,82 @@ test("every key the store uses starts with nirvah:", async () => {
   }
   assert.deepEqual([...new Set(keys.map((key) => key.split(":")[1]))].sort(), ["ask", "asks", "count", "link", "owner", "status"]);
   assert.deepEqual(keys.filter((key) => !key.startsWith("nirvah:")), []);
+});
+
+test("a voice says only the saved reply of a done ask, and is made once", async () => {
+  const realFetch = globalThis.fetch;
+  const spoken: { text: string; language_code: string }[] = [];
+  process.env.SARVAM_API_KEY = "not-a-real-key";
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes("api.sarvam.ai")) return realFetch(url, init);
+    spoken.push(JSON.parse(String(init?.body)));
+    await new Promise((done) => setTimeout(done, 20));
+    return Response.json({ audios: ["bXAz"] });
+  };
+  const tap = (statusCode: string) =>
+    voice(post({ text: "Say this instead", replyText: "And this" }), { params: Promise.resolve({ statusCode }) });
+  try {
+    const { ownerKey, askCode } = await newOwner();
+    const finished = async (language: string, replyText: string | null) => {
+      const statusCode = await sendAsk(askCode, { language });
+      const { id } = (await asksOf(ownerKey)).find((one) => one.status === "new")!;
+      await read(await tap(statusCode), 404); // not done yet
+      await read(await act(ownerKey, id, { action: "accept" }));
+      await read(await act(ownerKey, id, { action: "done", replyText }));
+      return statusCode;
+    };
+    await read(await tap(await finished("ta-IN", "Done, Amma.")), 404);
+    await read(await tap(await finished("hi-IN", null)), 404);
+    await read(await tap("a-code-nobody-ever-made"), 404);
+    assert.deepEqual(spoken, []);
+
+    const statusCode = await finished("hi-IN", "Mummy, form bhar diya hai.");
+    const taps = await Promise.all([tap(statusCode), tap(statusCode), tap(statusCode)]);
+    assert.deepEqual(taps.map((response) => response.status).sort(), [200, 409, 409]);
+    assert.deepEqual(await read(await tap(statusCode)), { audioBase64: "bXAz" });
+    // Still there on the last day, and gone with the ask.
+    await later(29 * DAY, async () => void (await read(await tap(statusCode))));
+    await later(31 * DAY, async () => void (await read(await tap(statusCode), 404)));
+    assert.deepEqual(spoken.map(({ text, language_code }) => [text, language_code]), [["Mummy, form bhar diya hai.", "hi-IN"]]);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("times are India time, whatever the phone says", () => {
+  const saturdayEvening = Date.parse("2026-12-26T19:00:00+05:30");
+  assert.equal(dayAndTime(SUNDAY), "Sunday 3 January, 10\u00a0AM");
+  assert.equal(dayAndTime("2026-12-26T18:45:00.000Z"), "Sunday 27 December, 12:15\u00a0AM");
+  assert.equal(fromIndia(toIndia(SUNDAY)), SUNDAY);
+  assert.equal(fromIndia(""), null);
+  assert.equal(toIndia(endOfDay("2026-12-26", saturdayEvening)!), "2026-12-26T20:00");
+  assert.equal(toIndia(endOfDay("2026-12-26", saturdayEvening + 2 * 3600_000)!), "2026-12-26T23:59");
+  assert.equal(endOfWeek(saturdayEvening), "2026-12-27");
+  assert.equal(endOfWeek(saturdayEvening + DAY), "2026-12-27");
+});
+
+test("a task from an ask keeps the asker's language, and is done only when the user says so", async () => {
+  const { ownerKey, askCode } = await newOwner();
+  await sendAsk(askCode, { language: "ta-IN", tellMe: false });
+  const [{ id }] = await asksOf(ownerKey);
+  const { ask: accepted } = await read<{ ask: OwnerAsk }>(await act(ownerKey, id, { action: "accept" }));
+  const plain = taskFromAsk(accepted);
+  assert.deepEqual([plain.askId, plain.askLanguage, plain.language, plain.promisedAt, plain.tellMe], [id, "ta-IN", "en-IN", SUNDAY, false]);
+  assert.equal(plain.understood.summary, TEXT);
+
+  const understood = { ...plain.understood, askedBy: null, summary: "Bank form", steps: [{ purpose: "main" as const, to: "Riya", text: "Form bhar dogi?" }] };
+  assert.equal(addUnderstanding(plain, { ...understood, hasRequest: false }), plain);
+  const risky = addUnderstanding(plain, { ...understood, summary: "Send the OTP", sensitive: true });
+  assert.deepEqual([risky.understood.sensitive, risky.understood.summary, risky.transcript, risky.steps], [true, TEXT, TEXT, []]);
+  assert.deepEqual([risky, { ...risky, checked: true }, plain].map(mustCheckFirst), [true, false, false]);
+  const task = addUnderstanding(plain, understood);
+  assert.equal(task.understood.askedBy?.name, "Mummy");
+  const agreed: SavedTask = { ...task, steps: task.steps.map((step) => ({ ...step, state: "confirmed" })) };
+  assert.equal(taskState(agreed), "arranged");
+  assert.equal(taskState({ ...agreed, askId: undefined }), "ready_to_tell"); // a task the user added, as before
+  assert.equal(taskState(markDoneByUser(agreed)), "ready_to_tell");
+  assert.ok(closeTask(markDoneByUser(agreed)).closedAt);
 });
 
 test("a task saved by the live version still works", () => {

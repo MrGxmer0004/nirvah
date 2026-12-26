@@ -3,10 +3,12 @@ import { Button, Card } from "./ui";
 
 export function CheckScreen({
   understood,
+  working,
   onRight,
   onWrong,
 }: {
   understood: Understood;
+  working: boolean;
   onRight: () => void;
   onWrong: () => void;
 }) {
@@ -29,8 +31,8 @@ export function CheckScreen({
           ))}
         </dl>
       </Card>
-      <Button look="main" onClick={onRight}>{understood.steps.length ? "Yes, show the messages" : "Yes, that's right"}</Button>
-      <Button look="quiet" onClick={onWrong}>No, change what I said</Button>
+      <Button look="main" disabled={working} onClick={onRight}>{working ? "Finding a time…" : "Yes, that's right"}</Button>
+      <Button look="quiet" disabled={working} onClick={onWrong}>No, change what I said</Button>
     </div>
   );
 }

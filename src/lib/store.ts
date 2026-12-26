@@ -1,12 +1,15 @@
 // Keeps ask links and asks. Server only: it reads the Redis key.
 import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
+import { canSpeak } from "./askLanguages";
 import type { Ask, AskLanguage, AskStatus } from "./asks";
+import { indiaDay } from "./indiaTime";
+import type { LanguageCode } from "./types";
 
 const DAY_SECONDS = 24 * 60 * 60;
 const KEEP_SECONDS = 30 * DAY_SECONDS;
 const ASKS_A_DAY = 10;
-const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const VOICE_WAIT_SECONDS = 60;
 
 /** An error whose message is safe to show to a person. */
 export class StoreError extends Error {
@@ -152,10 +155,10 @@ const KEYS = {
   asks: (askCode: string): Key => `nirvah:asks:${askCode}`,           // set of ask ids
   ask: (id: string): Key => `nirvah:ask:${id}`,                       // SavedAsk
   status: (statusCode: string): Key => `nirvah:status:${statusCode}`, // the ask id
-  today: (askCode: string): Key => `nirvah:count:${askCode}:${indiaDay()}`,
+  today: (askCode: string): Key => `nirvah:count:${askCode}:${indiaDay(Date.now())}`,
+  voice: (id: string): Key => `nirvah:voice:${id}`,                   // the spoken reply, base64 MP3
+  voiceTurn: (id: string): Key => `nirvah:voice-turn:${id}`,          // who is making it now
 };
-
-const indiaDay = () => new Date(Date.now() + INDIA_OFFSET_MS).toISOString().slice(0, 10);
 
 interface Link { name: string; keyHash: string }
 interface SavedAsk { askCode: string; ask: Ask }
@@ -282,11 +285,15 @@ export async function answerAsk(ownerKey: string, id: string, answer: AskAnswer)
   return forOwner(ask);
 }
 
-export async function readStatus(statusCode: string): Promise<StatusView> {
+async function askOfStatus(statusCode: string): Promise<SavedAsk> {
   const id = looksLikeCode(statusCode) ? await database().get(KEYS.status(statusCode)) : null;
   const json = id ? await database().get(KEYS.ask(id)) : null;
   if (!json) throw new StoreError("This page is not here any more. Asks are deleted after 30 days.", 404);
-  const { askCode, ask } = JSON.parse(json) as SavedAsk;
+  return JSON.parse(json) as SavedAsk;
+}
+
+export async function readStatus(statusCode: string): Promise<StatusView> {
+  const { askCode, ask } = await askOfStatus(statusCode);
   const { name } = await readLink(askCode);
   // Named one by one, so a field added to Ask later never reaches the asker by accident.
   return {
@@ -296,4 +303,25 @@ export async function readStatus(statusCode: string): Promise<StatusView> {
     promisedAt: ask.status === "promised" ? ask.promisedAt : null,
     replyText: ask.status === "done" || ask.status === "declined" ? ask.replyText : null,
   };
+}
+
+/** The voice of a done ask's saved reply. Made on the first tap, then kept as long as the ask itself. */
+export async function replyVoice(
+  statusCode: string,
+  make: (text: string, language: LanguageCode) => Promise<string>,
+): Promise<string> {
+  const { ask } = await askOfStatus(statusCode);
+  if (ask.status !== "done" || !ask.replyText || !canSpeak(ask.language)) {
+    throw new StoreError("There is no voice for this one.", 404);
+  }
+  const saved = await database().get(KEYS.voice(ask.id));
+  if (saved) return saved;
+  // Only one request at a time may pay for a voice, however often the button is tapped.
+  if ((await database().count(KEYS.voiceTurn(ask.id), VOICE_WAIT_SECONDS)) > 1) {
+    throw new StoreError("The voice is being made. Try again in a minute.", 409);
+  }
+  const audio = await make(ask.replyText, ask.language);
+  const secondsLeft = Math.ceil((new Date(ask.createdAt).getTime() - Date.now()) / 1000) + KEEP_SECONDS;
+  if (secondsLeft > 0) await database().set(KEYS.voice(ask.id), audio, secondsLeft);
+  return audio;
 }

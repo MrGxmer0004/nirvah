@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { STORAGE_KEY, type SavedTask } from "./tasks";
+import type { OwnerAsk } from "./store";
+import { STORAGE_KEY, taskFromAsk, type SavedTask } from "./tasks";
 
 // Tasks live in this browser only. Every tab reads the same list.
 const NONE: SavedTask[] = [];
@@ -42,6 +43,15 @@ export function useTasks(): SavedTask[] {
 
 export function addTask(task: SavedTask) {
   write([task, ...read()]);
+}
+
+/** The task for an ask, made only once however often the ask is read. */
+export function addAskTask(ask: OwnerAsk): SavedTask {
+  const existing = read().find((task) => task.askId === ask.id);
+  if (existing) return existing;
+  const task = taskFromAsk(ask);
+  addTask(task);
+  return task;
 }
 
 export function changeTask(id: string, change: (task: SavedTask) => SavedTask) {

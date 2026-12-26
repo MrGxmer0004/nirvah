@@ -7,11 +7,15 @@ export function ReplyCard({
   name,
   text,
   audioBase64,
+  toldLabel,
+  working,
   onTold,
 }: {
   name: string;
   text: string;
   audioBase64: string | null;
+  toldLabel: string;
+  working: boolean;
   onTold: () => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -48,7 +52,7 @@ export function ReplyCard({
       ) : (
         <p role="status" className="rounded-2xl bg-accent-soft px-4 py-3">Read this out to {name}</p>
       )}
-      <Button className="w-full" onClick={onTold}>Told them</Button>
+      <Button className="w-full" disabled={working} onClick={onTold}>{toldLabel}</Button>
     </Card>
   );
 }

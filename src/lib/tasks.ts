@@ -1,8 +1,10 @@
+import { canSpeak } from "./askLanguages";
 import type { AskLanguage } from "./asks";
+import type { OwnerAsk } from "./store";
 import type { DraftStep, LanguageCode, Understood } from "./types";
 
 export type StepState = "draft" | "approved" | "sent" | "confirmed" | "declined";
-export type TaskState = "needs_approval" | "waiting" | "stuck" | "ready_to_tell" | "closed";
+export type TaskState = "needs_approval" | "waiting" | "stuck" | "arranged" | "ready_to_tell" | "closed";
 
 export interface SavedStep extends DraftStep { id: string; phone: string; state: StepState }
 
@@ -16,10 +18,12 @@ export interface SavedTask {
   replyText: string | null;   // audio stays in page memory, never in storage
   doneByUser?: boolean;       // set by "I've done it", for a task that needs no message
   closedAt: string | null;    // set when the person who asked has been told
-  // Only on a task that came from an ask, so tasks saved before asks existed still open.
+  promisedAt?: string | null; // when the user said it will be done
+  // Only on a task that came from an ask. All optional, so tasks saved before asks existed still open.
   askId?: string;
-  promisedAt?: string | null;
+  tellMe?: boolean;           // false when the asker did not tick "Tell me when it's done"
   askLanguage?: AskLanguage;
+  checked?: boolean;          // the user called, and a sensitive ask really came from them
 }
 
 export const STORAGE_KEY = "nirvah.tasks.v1";
@@ -38,14 +42,47 @@ export function newTask(transcript: string, understood: Understood): SavedTask {
   };
 }
 
+/** The task for an ask the user said yes to. It starts with the asker's own words, before Sarvam has read them. */
+export function taskFromAsk(ask: OwnerAsk): SavedTask {
+  const understood: Understood = {
+    hasRequest: true, askedBy: ask.from, summary: ask.text.trim(), dueSpoken: null, blocker: null, steps: [],
+  };
+  return {
+    ...newTask(ask.text, understood),
+    // The reply can't be in the other languages yet, so those get English.
+    language: canSpeak(ask.language) ? ask.language : "en-IN",
+    askId: ask.id,
+    tellMe: ask.tellMe,
+    promisedAt: ask.promisedAt,
+    askLanguage: ask.language,
+  };
+}
+
+/** Adds what Sarvam worked out, unless the user has already started on the task. */
+export function addUnderstanding(task: SavedTask, understood: Understood): SavedTask {
+  if (task.steps.length > 0 || task.doneByUser || task.closedAt) return task;
+  // Someone may be pretending to be the asker. Keep their exact words, and write nobody a message about it.
+  if (understood.sensitive) return { ...task, understood: { ...task.understood, sensitive: true } };
+  if (!understood.hasRequest) return task;
+  const { steps } = newTask(task.transcript, understood);
+  return { ...task, understood: { ...understood, askedBy: task.understood.askedBy }, steps };
+}
+
+/** A sensitive ask stays closed off until the user has checked who sent it. */
+export function mustCheckFirst(task: SavedTask): boolean {
+  return Boolean(task.askId && task.understood.sensitive && !task.checked && !task.closedAt);
+}
+
 /** The only place that decides where a task stands. */
-export function taskState(task: Pick<SavedTask, "steps" | "doneByUser" | "closedAt">): TaskState {
+export function taskState(task: Pick<SavedTask, "steps" | "doneByUser" | "closedAt" | "askId">): TaskState {
   if (task.closedAt) return "closed";
+  if (task.doneByUser) return "ready_to_tell";
   // Nobody was asked, so only the user can say it is done. Empty is never "confirmed".
-  if (task.steps.length === 0) return task.doneByUser ? "ready_to_tell" : "needs_approval";
+  if (task.steps.length === 0) return "needs_approval";
   const is = (...states: StepState[]) => (step: SavedStep) => states.includes(step.state);
   if (task.steps.some(is("declined"))) return "stuck";
-  if (task.steps.every(is("confirmed"))) return "ready_to_tell";
+  // The asker's page will say "Done", and helpers who agreed have not done it yet.
+  if (task.steps.every(is("confirmed"))) return task.askId ? "arranged" : "ready_to_tell";
   if (task.steps.some(is("sent", "confirmed"))) return "waiting";
   return "needs_approval";
 }
@@ -82,9 +119,9 @@ export function updateStep(task: SavedTask, stepId: string, action: StepAction):
   return { ...task, steps: task.steps.map((step) => (step.id === stepId ? applyToStep(step, action) : step)) };
 }
 
-/** "I've done it", for a task where nobody had to be asked. */
+/** "I've done it", for a task where nobody had to be asked, or for one that came from an ask. */
 export function markDoneByUser(task: SavedTask): SavedTask {
-  return task.steps.length === 0 && !task.closedAt ? { ...task, doneByUser: true } : task;
+  return (task.steps.length === 0 || task.askId) && !task.closedAt ? { ...task, doneByUser: true } : task;
 }
 
 export function closeTask(task: SavedTask): SavedTask {
@@ -93,11 +130,12 @@ export function closeTask(task: SavedTask): SavedTask {
 
 /** What the spoken reply may be built from. Only confirmed steps are told as fact. */
 export function confirmedFacts(task: SavedTask): string[] {
+  // Once it is finished, who had agreed to help would read as a promise again.
+  if (task.doneByUser) return [`Asked for: ${task.understood.summary}`, "Confirmed: the user has done it themselves"];
   return [
     `Asked for: ${task.understood.summary}`,
     ...task.steps
       .filter((step) => step.state === "confirmed")
       .map((step) => `Confirmed: ${step.to} said yes to "${step.text}"`),
-    ...(task.steps.length === 0 && task.doneByUser ? ["Confirmed: the user has done it themselves"] : []),
   ];
 }

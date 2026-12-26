@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { post, problemText } from "@/lib/api";
+import { ASK_LANGUAGES, canSpeak } from "@/lib/askLanguages";
 import { confirmedFacts, type SavedTask } from "@/lib/tasks";
 import type { LanguageCode } from "@/lib/types";
 import { ReplyCard } from "./ReplyCard";
@@ -21,11 +22,13 @@ const LANGUAGES: { code: LanguageCode; label: string }[] = [
 export function TellScreen({
   task,
   onChange,
+  telling,
   onTold,
 }: {
   task: SavedTask;
   onChange: (change: Partial<SavedTask>) => void;
-  onTold: () => void;
+  telling: boolean;
+  onTold: (replyText: string | null) => void;
 }) {
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState("");
@@ -57,7 +60,13 @@ export function TellScreen({
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-3xl leading-tight font-bold">Tell {asker.name}</h1>
-      <div role="group" aria-label="Reply language" className="grid grid-cols-2 gap-3">
+      {task.askLanguage && !canSpeak(task.askLanguage) && (
+        <p className="text-soft">
+          {asker.name} chose <span lang={task.askLanguage}>{ASK_LANGUAGES[task.askLanguage]}</span>. The reply is in English for now.
+        </p>
+      )}
+      {/* Someone who sent an ask has already chosen their language. */}
+      {!task.askId && <div role="group" aria-label="Reply language" className="grid grid-cols-2 gap-3">
         {LANGUAGES.map(({ code, label }) => (
           <Button
             key={code}
@@ -69,10 +78,18 @@ export function TellScreen({
             {label}
           </Button>
         ))}
-      </div>
+      </div>}
       {problem && <Problem>{problem}</Problem>}
       {reply ? (
-        <ReplyCard key={key} name={asker.name} text={reply.text} audioBase64={reply.audioBase64} onTold={onTold} />
+        <ReplyCard
+          key={key}
+          name={asker.name}
+          text={reply.text}
+          audioBase64={reply.audioBase64}
+          toldLabel={telling ? "Saving…" : task.askId ? `Show it on ${asker.name}'s page` : "Told them"}
+          working={telling}
+          onTold={() => onTold(reply.text)}
+        />
       ) : (
         <>
           {task.replyText && <p className="text-2xl leading-snug font-semibold">{task.replyText}</p>}
@@ -81,7 +98,7 @@ export function TellScreen({
           </Button>
         </>
       )}
-      {replyText && <SendReply key={replyText} name={asker.name} text={replyText} onSent={onTold} />}
+      {replyText && <SendReply key={replyText} name={asker.name} text={replyText} onSent={() => onTold(replyText)} />}
     </div>
   );
 }
