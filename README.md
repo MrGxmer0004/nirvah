@@ -2,7 +2,7 @@
 
 **A Hindi and English voice agent that finishes what family and friends ask you to do, built on Sarvam AI.**
 
-You say the request once. Nirvah works out the task and what is in the way, writes the messages that get it done, and tells the person who asked in a spoken reply.
+You say the request once. Nirvah works out the task and what is in the way, writes the messages that get it done, and tells the person who asked in a spoken reply, in any of 11 languages.
 
 Sarvam Year End Hackathon, track: Stop Procrastinating
 
@@ -28,6 +28,7 @@ sequenceDiagram
     participant N as Nirvah
     participant S as Saaras v4
     participant L as Sarvam 105B
+    participant T as Mayura
     participant B as Bulbul v4 Flash
     actor M as Person who asked
     You->>N: Say the request in Hindi, English or a mix
@@ -39,22 +40,25 @@ sequenceDiagram
     You->>N: Approve, send, and mark who said yes
     N->>L: Only the facts that were confirmed
     L-->>N: A short reply in the right tone
-    N->>B: Reply text, in Devanagari for Hindi
+    N->>T: The reply, for the nine other languages
+    T-->>N: The reply in their language
+    N->>B: Reply text in its own script
     B-->>N: MP3
     N->>M: You play the voice reply to them
 ```
 
 Nothing goes out by itself. You approve every message and press send in your own messages app.
 
-## Three Sarvam models, each with a job
+## Four Sarvam models, each with a job
 
-Nirvah uses no other AI provider. Speech to text, language understanding and text to speech all run on Sarvam.
+Nirvah uses no other AI provider. Speech to text, language understanding, translation and text to speech all run on Sarvam.
 
 | Sarvam model | Job in Nirvah | Why it fits | Code |
 |---|---|---|---|
-| **Saaras v4** | Speech to text | Families switch between Hindi and English mid sentence. In `codemix` mode, Saaras writes both as they were spoken, so we need no translation step. | [`transcribe/route.ts`](src/app/api/transcribe/route.ts) |
+| **Saaras v4** | Speech to text | Families switch between Hindi and English mid sentence. In `codemix` mode, Saaras writes both as they were spoken, so the request needs no translation. | [`transcribe/route.ts`](src/app/api/transcribe/route.ts) |
 | **Sarvam 105B** | Finds the task, writes the messages and the reply | It answers in a strict JSON schema, so our code can check every field. It also writes natural Hinglish, with "aap" for parents and "tum" for a sibling. | [`understand.ts`](src/lib/understand.ts), [`reply.ts`](src/lib/reply.ts) |
-| **Bulbul v4 Flash** | Speaks the reply | We listened to four Hindi voices and picked Simran, which sounded the warmest and most natural. | [`speak.ts`](src/lib/speak.ts) |
+| **Mayura** | Puts the reply into nine more Indian languages | Its modern colloquial mode reads like everyday speech. Our code checks that every name and number survived, and keeps the English reply if one did not. | [`translate.ts`](src/lib/translate.ts) |
+| **Bulbul v4 Flash** | Speaks the reply | It has a voice for each of the 11 languages. For Hindi, we listened to four voices and picked Simran, which sounded the warmest and most natural. | [`speak.ts`](src/lib/speak.ts) |
 
 **Here is what each one returned in the run above:**
 
@@ -65,7 +69,9 @@ Nirvah uses no other AI provider. Speech to text, language understanding and tex
 | Sarvam 105B wrote to Kabir | Mummy ka chashma shop se Sunday ko lena hai. Kya tum le aaoge? |
 | Bulbul v4 Flash said | Mummy, aapka chashma Kabir Sunday ko le aayega. |
 
-Sarvam was fast enough to use right after a call. In three runs on the live app, the text took under 2 seconds, the task under 1 second, and the voice reply under 3 seconds.
+**Languages for the reply:** Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. You can speak the request in Hindi, English or a mix.
+
+Sarvam was fast enough to use right after a call. In three runs on the live app, the text took under 2 seconds, the task under 1 second, and the Hindi voice reply under 3 seconds. Replies in the translated languages took about 5 seconds in our tests.
 
 ## What makes it different from a reminder app
 
@@ -122,5 +128,5 @@ Tasks are saved only in your browser. What you say or type goes to Sarvam to be 
 
 * You mark every "yes" by hand.
 * Tasks do not sync between devices.
-* The spoken reply is in Hindi or English. More Indian languages are next.
+* The translated replies have not been read by native speakers yet.
 * Two features are being built and are not in the live app: a link the other person can open to ask and follow along ([`aryan/screens`](https://github.com/MrGxmer0004/nirvah/tree/aryan/screens)), and time suggestions with photo reading ([`prakhar/asks`](https://github.com/MrGxmer0004/nirvah/tree/prakhar/asks)).
