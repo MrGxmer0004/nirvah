@@ -1,3 +1,4 @@
+import type { AskLanguage } from "./asks";
 import type { DraftStep, LanguageCode, Understood } from "./types";
 
 export type StepState = "draft" | "approved" | "sent" | "confirmed" | "declined";
@@ -15,6 +16,10 @@ export interface SavedTask {
   replyText: string | null;   // audio stays in page memory, never in storage
   doneByUser?: boolean;       // set by "I've done it", for a task that needs no message
   closedAt: string | null;    // set when the person who asked has been told
+  // Only on a task that came from an ask, so tasks saved before asks existed still open.
+  askId?: string;
+  promisedAt?: string | null;
+  askLanguage?: AskLanguage;
 }
 
 export const STORAGE_KEY = "nirvah.tasks.v1";
