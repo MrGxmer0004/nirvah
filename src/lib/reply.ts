@@ -1,9 +1,23 @@
 import { SarvamError, chatJson, withOneRetry } from "./sarvam";
-import type { ReplyInput } from "./types";
+import type { LanguageCode, ReplyInput } from "./types";
 
 const MAX_LENGTH = 200;
+const DEVANAGARI = /\p{Script=Devanagari}/u;
+
 // The app does not know the user's gender, so these forms must not reach the asker.
-const GENDERED = /\b\w*(unga|ungi|oonga|oongi|raha hoon|rahi hoon|sakta hoon|sakti hoon)\b/i;
+const GENDERED =
+  /\b\w*(unga|ungi|oonga|oongi)\b|\b(raha|rahi|sakta|sakti|gaya|gayi|aaya|aayi|chuka|chuki|wala|wali) (hoon|hun|hu)\b|(ूँ|ूं|ऊँ|ऊं)(गा|गी)|(रहा|रही|सकता|सकती|गया|गयी|गई|आया|आयी|आई|चुका|चुकी|वाला|वाली) (हूँ|हूं)/i;
+
+// "I did everything" hides who confirmed what.
+const OVERCLAIMS = /\bsab( kuch)? (kar diya|ho gaya)\b|\bi('ve| have)? (did|done) everything\b|सब( कुछ)? (कर दिया|हो गया)/i;
+// When helpers agreed, the user has done nothing themselves yet.
+const I_DID = /\bmaine\b|\bi('ve| have| did)\b|(^|[^\p{L}\p{M}])मैंने/iu;
+
+// Ways of saying "you" that are wrong for the person who asked.
+const TU = /\b(tu|tujhe|tujhko|tera|teri|tere)\b|(^|[^\p{L}\p{M}])(तू|तुझे|तुझको|तेरा|तेरी|तेरे)(?![\p{L}\p{M}])/iu;
+const TUM = /\b(tum|tumhe|tumhein|tumko|tumhara|tumhari|tumhare)\b|तुम/i;
+const AAP = /\b(aap|aapko|aapka|aapki|aapke)\b|(^|[^\p{L}\p{M}])आप(?!स)/iu;
+const WRONG_YOU = { parent: [TU, TUM], family: [TU, AAP], friend: [AAP], other: [TU, TUM] };
 
 // Words that give away a Hindi sentence when the user asked for English.
 const HINDI = /\b(hai|hain|ko|ke|ki|ka|se|tak|aap|tu|tum|tere|mat|dega|degi|jayega|jayegi|jayenge|aayega|aayegi|pehle)\b/i;
@@ -15,17 +29,30 @@ const TONE = {
   other: { feel: "Polite.", you: "aap" },
 };
 
-const SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["text"],
-  properties: { text: { type: "string" } },
+// Hindi is spoken from Devanagari, which sounded better than Roman with the chosen voice. The model
+// writes it in Roman first: asked for Devanagari alone, it mixed scripts and got names wrong.
+const KEYS: Record<LanguageCode, string[]> = { "hi-IN": ["roman", "devanagari"], "en-IN": ["text"] };
+
+// What people call their family, spelled so that the voice says it right.
+const FAMILY_NAMES: Record<string, string> = {
+  mummy: "मम्मी", mumma: "मम्मा", maa: "माँ", papa: "पापा", nani: "नानी", nana: "नाना", dadi: "दादी", dada: "दादा",
+  didi: "दीदी", bhaiya: "भैया", bua: "बुआ", mausi: "मौसी", chacha: "चाचा", chachi: "चाची", mama: "मामा", mami: "मामी",
 };
+
+function schema(language: LanguageCode) {
+  const keys = KEYS[language];
+  return {
+    type: "object",
+    additionalProperties: false,
+    required: keys,
+    properties: Object.fromEntries(keys.map((key) => [key, { type: "string" }])),
+  };
+}
 
 const HELPERS = `- The quoted text in a "Confirmed" line is a question the user sent to that person, who said yes to it. So the thing is agreed, not finished: say it will happen.
 - Speak about helpers by name, for example who will bring it. Do not repeat the question.`;
 
-const DONE_ALONE = `- The thing is already finished: say so in one sentence, as in "ho gaya" or "is done". Do not say it will happen.
+const DONE_ALONE = `- The thing is already finished: say in one sentence what was done, in words that mean it is complete, such as "de diya hai" or "has been returned". Do not say it will happen, and do not add "ho gaya" at the end.
 - Nobody helped, so name nobody except the person you are talking to. Do not mention "the user".`;
 
 const GIVES_TO_USER = /\b(mujhe|mujhko|mereko|mere ko)\b.*\b(de|dena|do|doge|dogi|dega|degi|lauta|la|laa|pahucha)\b|\b(give|return|bring|hand|send)\b.*\bme\b|मुझे.*(दे|दो|लौटा|ला)/i;
@@ -45,17 +72,30 @@ function wasDoneAlone({ confirmedFacts }: ReplyInput): boolean {
   return confirmedFacts.includes("Confirmed: the user has done it themselves");
 }
 
+/** How the asker's own things are named when speaking to them. */
+function yours({ askedBy, language }: ReplyInput): string {
+  if (language === "en-IN") return '"your"';
+  return {
+    parent: "aapka, aapki or aapke",
+    family: "tumhara, tumhari or tumhare",
+    friend: "tera, teri or tere",
+    other: "aapka, aapki or aapke",
+  }[askedBy.relation] + " (the form that fits the thing: mera chashma, meri kitaab, mere notes)";
+}
+
 function systemPrompt(input: ReplyInput): string {
   const { askedBy, language } = input;
   const doneAlone = wasDoneAlone(input);
   return `You write one short spoken reply to ${askedBy.name}, who asked the user for something. It tells them ${doneAlone ? "it is done" : "it is arranged"}.
 
-Return only JSON: {"text": string}.
+Return only JSON: {${KEYS[language].map((key) => `"${key}": string`).join(", ")}}.
 
 Rules:
-- ${language === "hi-IN" ? "Write simple spoken Hinglish in Roman letters. Common words such as dawai, notes and Saturday are fine." : "Write only in simple, natural English. The lines may be in Hindi: put their meaning into English, and use no Hindi words except names."}
-- Start with their name: "${askedBy.name}, ...".
+- ${language === "hi-IN" ? `"roman" is the reply in simple spoken Hinglish in Roman letters. Common words such as dawai, notes and Saturday are fine.\n- "devanagari" is exactly the same sentence, word for word, written in Devanagari letters. Every name (also the first one, with Mr or Mrs) and every English word is spelled by its sound, never translated. No Roman letters are left.` : "Write only in simple, natural English. The lines may be in Hindi: put their meaning into English, and use no Hindi words except names."}
+- ${language === "hi-IN" ? '"roman" starts' : "Start"} with their name: "${askedBy.name}, ...".
 - One or two short sentences, at most 160 characters. Say who does what, and when if it is known. Then stop: no reassurance or filler after it.
+- You are speaking to ${askedBy.name}. After the first word, never say "${askedBy.name}" again: their things are ${yours(input)}, or leave the owner out.
+- Tell them what will reach them or be done for them. Never tell or ask them to do anything.
 - The "Asked for" line only gives the topic. Tell as fact only what a "Confirmed" line shows. Never add a name, day, time or place.
 ${doneAlone ? DONE_ALONE : HELPERS + passedOnRule(input)}
 - ${TONE[askedBy.relation].feel}${language === "hi-IN" ? ` Say ${TONE[askedBy.relation].you} if you address them.` : ""}
@@ -68,10 +108,38 @@ function safeSentence(input: ReplyInput): string {
   const topic = (confirmedFacts.find((fact) => fact.startsWith("Asked for:")) ?? "").slice("Asked for:".length).trim();
   // Helpers have only agreed, so "done" is kept for what the user did alone.
   const ending = wasDoneAlone(input)
-    ? { "hi-IN": "ho gaya, confirm hai.", "en-IN": "it is done and confirmed." }[language]
-    : { "hi-IN": "confirm ho gaya hai.", "en-IN": "it is arranged." }[language];
+    ? { "hi-IN": "हो गया, कन्फ़र्म है।", "en-IN": "it is done and confirmed." }[language]
+    : { "hi-IN": "कन्फ़र्म हो गया है।", "en-IN": "it is arranged." }[language];
   const room = MAX_LENGTH - askedBy.name.length - ending.length - 4;
   return `${askedBy.name}, ${topic.slice(0, Math.max(room, 0))}: ${ending}`;
+}
+
+/** Which rule the model's reply breaks, or null if it may be spoken. */
+function brokenRule(text: string, input: ReplyInput): string | null {
+  const { askedBy, language } = input;
+  if (!text) return "it is empty";
+  if (text.length > MAX_LENGTH) return "it is too long";
+  if (GENDERED.test(text)) return "it shows the user's gender";
+  if (OVERCLAIMS.test(text) || (!wasDoneAlone(input) && I_DID.test(text))) return "it overclaims";
+  if (WRONG_YOU[askedBy.relation].some((you) => you.test(text))) return "it uses the wrong word for you";
+  // The name is written as the user gave it, so it says nothing about the language.
+  const words = text.replaceAll(askedBy.name, "");
+  if (!text.toLowerCase().startsWith(askedBy.name.toLowerCase())) return "it does not start with their name";
+  if (text.split(askedBy.name).length > 2) return "it talks about the person instead of to them";
+  if (language === "en-IN" && (HINDI.test(words) || DEVANAGARI.test(words))) return "it is not in English";
+  return null;
+}
+
+const wordCount = (text: string) => text.split(/\s+/).length;
+
+/** The same for the Devanagari copy, which must say what the checked Roman reply says and nothing else. */
+function brokenCopy(copy: string, roman: string, input: ReplyInput): string | null {
+  if (!DEVANAGARI.test(copy) || /[a-z]/i.test(copy)) return "it is not all in Devanagari";
+  if (wordCount(copy) !== wordCount(roman)) return "the Devanagari does not match the Roman";
+  if (copy.length > MAX_LENGTH) return "it is too long";
+  if (GENDERED.test(copy)) return "it shows the user's gender";
+  if (WRONG_YOU[input.askedBy.relation].some((you) => you.test(copy))) return "it uses the wrong word for you";
+  return null;
 }
 
 export async function buildReply(input: ReplyInput): Promise<string> {
@@ -80,13 +148,15 @@ export async function buildReply(input: ReplyInput): Promise<string> {
   }
   try {
     return await withOneRetry(async () => {
-      const answer = await chatJson(systemPrompt(input), input.confirmedFacts.join("\n"), "reply", SCHEMA);
-      const text = String((answer as { text?: unknown } | null)?.text ?? "").trim();
-      const wrongLanguage = input.language === "en-IN" && HINDI.test(text);
-      if (!text || text.length > MAX_LENGTH || GENDERED.test(text) || wrongLanguage) {
-        throw new SarvamError("The reply broke a rule.", true);
-      }
-      return text;
+      const answer = await chatJson(systemPrompt(input), input.confirmedFacts.join("\n"), "reply", schema(input.language));
+      const [text, copy] = KEYS[input.language].map((key) =>
+        String((answer as Record<string, unknown> | null)?.[key] ?? "").trim(),
+      );
+      const broken = brokenRule(text, input) ?? (copy === undefined ? null : brokenCopy(copy, text, input));
+      if (broken) throw new SarvamError(`The reply broke a rule: ${broken}.`, true);
+      if (copy === undefined) return text;
+      const familyName = FAMILY_NAMES[input.askedBy.name.trim().toLowerCase()];
+      return familyName ? copy.replace(/^[^,]+,/, `${familyName},`) : copy;
     });
   } catch (error) {
     console.error("Reply text failed, using the safe sentence.", error);
