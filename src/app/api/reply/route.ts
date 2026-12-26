@@ -1,18 +1,20 @@
 import { badRequest, sarvamFailed } from "@/lib/http";
-import { buildReply } from "@/lib/reply";
+import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
+import { buildReplyIn, type AskerReply } from "@/lib/reply";
 import { speak } from "@/lib/speak";
-import type { Reply, ReplyInput } from "@/lib/types";
+import type { ReplyInput } from "@/lib/types";
 
 const RELATIONS = ["parent", "family", "friend", "other"];
-const LANGUAGES = ["hi-IN", "en-IN"];
 
-function isReplyInput(body: unknown): body is ReplyInput {
-  const input = body as ReplyInput | null;
+type ReplyRequest = Omit<ReplyInput, "language"> & { language: AskLanguage };
+
+function isReplyInput(body: unknown): body is ReplyRequest {
+  const input = body as ReplyRequest | null;
   return (
     typeof input?.askedBy?.name === "string" &&
     input.askedBy.name.trim() !== "" &&
     RELATIONS.includes(input.askedBy.relation) &&
-    LANGUAGES.includes(input.language) &&
+    Object.hasOwn(LANGUAGE_NAMES, input.language) &&
     Array.isArray(input.confirmedFacts) &&
     input.confirmedFacts.length <= 10 &&
     input.confirmedFacts.every((fact) => typeof fact === "string" && fact.length <= 2000)
@@ -26,9 +28,9 @@ export async function POST(request: Request) {
     return badRequest("Nothing is confirmed yet, so there is nothing to tell.");
   }
 
-  let reply: Reply;
+  let reply: AskerReply;
   try {
-    reply = await buildReply(body);
+    reply = await buildReplyIn(body, body.language);
   } catch (error) {
     return sarvamFailed(error);
   }
@@ -37,5 +39,5 @@ export async function POST(request: Request) {
     console.error("Voice failed.", error);
     return null;
   });
-  return Response.json({ text: reply.text, audioBase64 });
+  return Response.json({ text: reply.text, original: reply.original, translated: reply.translated, audioBase64 });
 }

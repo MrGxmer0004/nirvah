@@ -1,5 +1,5 @@
 import type { AskLanguage } from "./asks";
-import type { DraftStep, LanguageCode, Understood } from "./types";
+import type { DraftStep, Understood } from "./types";
 
 export type StepState = "draft" | "approved" | "sent" | "confirmed" | "declined";
 export type TaskState = "needs_approval" | "waiting" | "stuck" | "ready_to_tell" | "closed";
@@ -12,7 +12,7 @@ export interface SavedTask {
   transcript: string;
   understood: Understood;
   steps: SavedStep[];
-  language: LanguageCode;     // reply language, "hi-IN" unless the user changes it
+  language: AskLanguage;     // reply language, "hi-IN" unless the user changes it
   replyText: string | null;   // audio stays in page memory, never in storage
   doneByUser?: boolean;       // set by "I've done it", for a task that needs no message
   closedAt: string | null;    // set when the person who asked has been told

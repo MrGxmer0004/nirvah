@@ -2,21 +2,18 @@
 
 import { useState } from "react";
 import { post, problemText } from "@/lib/api";
+import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { confirmedFacts, type SavedTask } from "@/lib/tasks";
-import type { LanguageCode } from "@/lib/types";
 import { ReplyCard } from "./ReplyCard";
 import { SendReply } from "./SendReply";
-import { Button, Problem } from "./ui";
+import { Button, Problem, fieldStyle } from "./ui";
 
-interface Reply { text: string; audioBase64: string | null }
+interface Reply { text: string; original: string; translated: boolean; audioBase64: string | null }
 
 // Replies made since the page opened. Playing or switching back never calls the API again.
 const made = new Map<string, Reply>();
 
-const LANGUAGES: { code: LanguageCode; label: string }[] = [
-  { code: "hi-IN", label: "Hindi" },
-  { code: "en-IN", label: "English" },
-];
+const LANGUAGES = Object.keys(LANGUAGE_NAMES) as AskLanguage[];
 
 export function TellScreen({
   task,
@@ -57,22 +54,30 @@ export function TellScreen({
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-3xl leading-tight font-bold">Tell {asker.name}</h1>
-      <div role="group" aria-label="Reply language" className="grid grid-cols-2 gap-3">
-        {LANGUAGES.map(({ code, label }) => (
-          <Button
-            key={code}
-            aria-pressed={task.language === code}
-            disabled={working}
-            className={task.language === code ? "border-accent! bg-accent-soft!" : ""}
-            onClick={() => onChange({ language: code, replyText: made.get(`${task.id}:${code}`)?.text ?? null })}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      <label className="flex flex-col gap-1">
+        <span className="text-soft">{asker.name} hears it in</span>
+        <select
+          className={fieldStyle}
+          value={task.language}
+          disabled={working}
+          onChange={(event) => {
+            const language = event.target.value as AskLanguage;
+            setProblem("");
+            onChange({ language, replyText: made.get(`${task.id}:${language}`)?.text ?? null });
+          }}
+        >
+          {LANGUAGES.map((code) => <option key={code} value={code}>{LANGUAGE_NAMES[code]}</option>)}
+        </select>
+      </label>
       {problem && <Problem>{problem}</Problem>}
       {reply ? (
-        <ReplyCard key={key} name={asker.name} text={reply.text} audioBase64={reply.audioBase64} onTold={onTold} />
+        <>
+          {!reply.translated && (
+            <p role="status" className="text-soft">This one stayed in English, because the translation did not pass our check.</p>
+          )}
+          <ReplyCard key={key} name={asker.name} text={reply.text} audioBase64={reply.audioBase64} onTold={onTold} />
+          {reply.original !== reply.text && <p className="text-soft">In English: {reply.original}</p>}
+        </>
       ) : (
         <>
           {task.replyText && <p className="text-2xl leading-snug font-semibold">{task.replyText}</p>}
