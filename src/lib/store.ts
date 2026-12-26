@@ -36,18 +36,21 @@ export type AskAnswer =
 
 // ---- The two places data can be kept ----
 
+/** The Redis database is shared with another project, so every key says that it is ours. */
+type Key = `nirvah:${string}`;
+
 interface Database {
-  get(key: string): Promise<string | null>;
-  getAll(keys: string[]): Promise<(string | null)[]>;
-  set(key: string, value: string, seconds: number): Promise<void>;
+  get(key: Key): Promise<string | null>;
+  getAll(keys: Key[]): Promise<(string | null)[]>;
+  set(key: Key, value: string, seconds: number): Promise<void>;
   /** Changes a value that still exists and leaves its end date alone. */
-  replace(key: string, value: string): Promise<boolean>;
-  keepFor(key: string, seconds: number): Promise<void>;
+  replace(key: Key, value: string): Promise<boolean>;
+  keepFor(key: Key, seconds: number): Promise<void>;
   /** Adds one and returns the new count. */
-  count(key: string, seconds: number): Promise<number>;
-  addToSet(key: string, member: string, seconds: number): Promise<void>;
-  removeFromSet(key: string, members: string[]): Promise<void>;
-  setMembers(key: string): Promise<string[]>;
+  count(key: Key, seconds: number): Promise<number>;
+  addToSet(key: Key, member: string, seconds: number): Promise<void>;
+  removeFromSet(key: Key, members: string[]): Promise<void>;
+  setMembers(key: Key): Promise<string[]>;
 }
 
 function redisDatabase(url: string, token: string): Database {
@@ -144,13 +147,15 @@ const newCode = () => randomCode(18);
 const looksLikeCode = (code: string) => /^[\w-]{16,64}$/.test(code);
 
 const KEYS = {
-  owner: (keyHash: string) => `owner:${keyHash}`,       // the ask code of this owner
-  link: (askCode: string) => `link:${askCode}`,         // Link
-  asks: (askCode: string) => `asks:${askCode}`,         // set of ask ids
-  ask: (id: string) => `ask:${id}`,                     // SavedAsk
-  status: (statusCode: string) => `status:${statusCode}`, // the ask id
-  today: (askCode: string) => `count:${askCode}:${new Date(Date.now() + INDIA_OFFSET_MS).toISOString().slice(0, 10)}`,
+  owner: (keyHash: string): Key => `nirvah:owner:${keyHash}`,         // the ask code of this owner
+  link: (askCode: string): Key => `nirvah:link:${askCode}`,           // Link
+  asks: (askCode: string): Key => `nirvah:asks:${askCode}`,           // set of ask ids
+  ask: (id: string): Key => `nirvah:ask:${id}`,                       // SavedAsk
+  status: (statusCode: string): Key => `nirvah:status:${statusCode}`, // the ask id
+  today: (askCode: string): Key => `nirvah:count:${askCode}:${indiaDay()}`,
 };
+
+const indiaDay = () => new Date(Date.now() + INDIA_OFFSET_MS).toISOString().slice(0, 10);
 
 interface Link { name: string; keyHash: string }
 interface SavedAsk { askCode: string; ask: Ask }

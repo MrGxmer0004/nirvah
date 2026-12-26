@@ -184,6 +184,32 @@ test("asks go after 30 days, and a link 30 days after its last use", async () =>
   });
 });
 
+test("every key the store uses starts with nirvah:", async () => {
+  await newOwner(); // makes the database, if this test runs alone
+  const shared = globalThis as unknown as { nirvahDatabase: Record<string, (...args: unknown[]) => unknown> };
+  const real = shared.nirvahDatabase;
+  const keys: string[] = [];
+  // Every method takes its key, or a list of keys, first.
+  shared.nirvahDatabase = new Proxy(real, {
+    get: (target, method: string) => (...args: unknown[]) => {
+      keys.push(...([args[0]].flat() as string[]));
+      return target[method](...args);
+    },
+  });
+  try {
+    const { ownerKey, askCode } = await newOwner();
+    const statusCode = await sendAsk(askCode);
+    const [{ id }] = await asksOf(ownerKey);
+    await read(await act(ownerKey, id, { action: "accept" }));
+    await read(await statusOf(statusCode));
+    await read(await act(ownerKey, id, { action: "done", replyText: "Ho gaya." }));
+  } finally {
+    shared.nirvahDatabase = real;
+  }
+  assert.deepEqual([...new Set(keys.map((key) => key.split(":")[1]))].sort(), ["ask", "asks", "count", "link", "owner", "status"]);
+  assert.deepEqual(keys.filter((key) => !key.startsWith("nirvah:")), []);
+});
+
 test("a task saved by the live version still works", () => {
   // The shape newTask() wrote before asks existed.
   const old = JSON.parse(`{"id":"1","createdAt":"2026-12-25T18:00:00.000Z","transcript":"Dadi ko book deni hai",
