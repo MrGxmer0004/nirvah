@@ -52,6 +52,8 @@ npm run dev
 
 Open http://localhost:3000 and allow the microphone when the browser asks. You can also type.
 
+Our 15 test recaps currently score 14 out of 15 (`evals/last-run.json`); run them with `npx tsx --env-file=.env.local evals/run.ts`, which uses Sarvam credits.
+
 To put it online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable.
 
 ## Your data
