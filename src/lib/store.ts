@@ -1,10 +1,8 @@
 // Keeps ask links and asks. Server only: it reads the Redis key.
 import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
-import { canSpeak } from "./askLanguages";
 import type { Ask, AskLanguage, AskStatus } from "./asks";
 import { indiaDay } from "./indiaTime";
-import type { LanguageCode } from "./types";
 
 const DAY_SECONDS = 24 * 60 * 60;
 const KEEP_SECONDS = 30 * DAY_SECONDS;
@@ -308,10 +306,10 @@ export async function readStatus(statusCode: string): Promise<StatusView> {
 /** The voice of a done ask's saved reply. Made on the first tap, then kept as long as the ask itself. */
 export async function replyVoice(
   statusCode: string,
-  make: (text: string, language: LanguageCode) => Promise<string>,
+  make: (text: string, language: AskLanguage) => Promise<string>,
 ): Promise<string> {
   const { ask } = await askOfStatus(statusCode);
-  if (ask.status !== "done" || !ask.replyText || !canSpeak(ask.language)) {
+  if (ask.status !== "done" || !ask.replyText) {
     throw new StoreError("There is no voice for this one.", 404);
   }
   const saved = await database().get(KEYS.voice(ask.id));

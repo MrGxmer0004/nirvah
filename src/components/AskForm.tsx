@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { post, problemText } from "@/lib/api";
-import { ASK_LANGUAGES } from "@/lib/askLanguages";
 import { askerText } from "@/lib/askerText";
 import { forgetSent, rememberSent, useSent } from "@/lib/askerMemory";
-import type { AskLanguage } from "@/lib/asks";
+import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { dayAndTime, endOfDay, endOfWeek, inDays, indiaDay } from "@/lib/indiaTime";
 import { buildSmsLink } from "@/lib/sms";
 import type { Relation } from "@/lib/types";
@@ -86,6 +85,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
   return (
     <form
       noValidate
+      lang={words.lang}
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
@@ -99,7 +99,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
           value={language}
           onChange={(event) => setLanguage(event.target.value as AskLanguage)}
         >
-          {Object.entries(ASK_LANGUAGES).map(([code, label]) => (
+          {Object.entries(LANGUAGE_NAMES).map(([code, label]) => (
             <option key={code} value={code} lang={code}>{label}</option>
           ))}
         </select>
@@ -199,7 +199,7 @@ function SentAsk({ askCode, owner, sent, language }: {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div lang={words.lang} className="flex flex-col gap-6">
       <h1 role="status" className={titleStyle}><Accented text={words.sent(owner)} accent={owner} /></h1>
       <Card className="flex flex-col gap-4">
         <p>{words.sentPage}</p>

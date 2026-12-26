@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { post, problemText } from "@/lib/api";
-import { canSpeak } from "@/lib/askLanguages";
 import { forgetSent, useAskCodeOf } from "@/lib/askerMemory";
 import { askerText, type AskerText } from "@/lib/askerText";
 import { dayAndTime } from "@/lib/indiaTime";
@@ -35,10 +34,10 @@ export function StatusCard({ statusCode, view }: { statusCode: string; view: Sta
   }[status];
 
   return (
-    <Card className="flex flex-col gap-5">
+    <Card lang={words.lang} className="flex flex-col gap-5">
       <h1 role="status" className={titleStyle}><Accented text={line} accent={status === "promised" && promisedAt ? dayAndTime(promisedAt) : ""} /></h1>
       {replyText && <p className={`${quoteStyle} whitespace-pre-wrap`}>{replyText}</p>}
-      {status === "done" && replyText && canSpeak(language) && <PlayReply statusCode={statusCode} words={words} />}
+      {status === "done" && replyText && <PlayReply statusCode={statusCode} words={words} />}
       {status === "done" && askCode && (
         <a className={buttonStyles.second} href={`/ask/${askCode}`} onClick={() => forgetSent(askCode)}>
           {words.another(owner)}

@@ -247,10 +247,9 @@ test("a voice says only the saved reply of a done ask, and is made once", async 
       await read(await act(ownerKey, id, { action: "done", replyText }));
       return statusCode;
     };
-    await read(await tap(await finished("ta-IN", "Done, Amma.")), 404);
     await read(await tap(await finished("hi-IN", null)), 404);
     await read(await tap("a-code-nobody-ever-made"), 404);
-    assert.deepEqual(spoken, []);
+    assert.equal(spoken.length, 0);
 
     const statusCode = await finished("hi-IN", "Mummy, form bhar diya hai.");
     const taps = await Promise.all([tap(statusCode), tap(statusCode), tap(statusCode)]);
@@ -260,6 +259,11 @@ test("a voice says only the saved reply of a done ask, and is made once", async 
     await later(29 * DAY, async () => void (await read(await tap(statusCode))));
     await later(31 * DAY, async () => void (await read(await tap(statusCode), 404)));
     assert.deepEqual(spoken.map(({ text, language_code }) => [text, language_code]), [["Mummy, form bhar diya hai.", "hi-IN"]]);
+
+    // Every language has a voice. A reply that stayed in English is read by an English one.
+    await read(await tap(await finished("ta-IN", "அம்மா, வேலை முடிந்தது.")));
+    await read(await tap(await finished("ta-IN", "Amma, it is done.")));
+    assert.deepEqual(spoken.slice(1).map((one) => one.language_code), ["ta-IN", "en-IN"]);
   } finally {
     globalThis.fetch = realFetch;
     delete process.env.SARVAM_API_KEY;
@@ -284,7 +288,7 @@ test("a task from an ask keeps the asker's language, and is done only when the u
   const [{ id }] = await asksOf(ownerKey);
   const { ask: accepted } = await read<{ ask: OwnerAsk }>(await act(ownerKey, id, { action: "accept" }));
   const plain = taskFromAsk(accepted);
-  assert.deepEqual([plain.askId, plain.askLanguage, plain.language, plain.promisedAt, plain.tellMe], [id, "ta-IN", "en-IN", SUNDAY, false]);
+  assert.deepEqual([plain.askId, plain.askLanguage, plain.language, plain.promisedAt, plain.tellMe], [id, "ta-IN", "ta-IN", SUNDAY, false]);
   assert.equal(plain.understood.summary, TEXT);
 
   const understood = { ...plain.understood, askedBy: null, summary: "Bank form", steps: [{ purpose: "main" as const, to: "Riya", text: "Form bhar dogi?" }] };

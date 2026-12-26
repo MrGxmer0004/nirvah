@@ -1,5 +1,7 @@
+import type { AskLanguage } from "./asks";
 import { GENDERED } from "./gender";
-import { SarvamError, chatJson, withOneRetry } from "./sarvam";
+import { SarvamError, chatJson, withOneRetry, type ChatMessage } from "./sarvam";
+import { translate } from "./translate";
 import type { Asker, LanguageCode, Relation, Reply, ReplyInput } from "./types";
 
 const MAX_LENGTH = 200;
@@ -20,6 +22,9 @@ function audienceOf({ name, relation }: Asker): Audience {
 const OVERCLAIMS = /\bsab( kuch)? (kar diya|ho gaya)\b|\bi('ve| have)? (did|done) everything\b|सब( कुछ)? (कर दिया|हो गया)/i;
 // When helpers agreed, the user has done nothing themselves yet.
 const I_DID = /\bmaine\b|\bi('ve| have| did)\b|(^|[^\p{L}\p{M}])मैंने/iu;
+
+// A thing the user finished alone is neither still to come nor done by the person who asked.
+const NOT_FINISHED = /\b(will|soon|yourself)\b|\byou('ve| have)\b|\b\w+(ega|egi|enge|engi)\b|\bjald(i)?\b|\bkhud\b/i;
 
 // Ways of saying "you" that are wrong for the person who asked.
 const TU = /\b(tu|tujhe|tujhko|tujhse|tera|teri|tere)\b|(^|[^\p{L}\p{M}])(तू|तुझे|तुझको|तेरा|तेरी|तेरे)(?![\p{L}\p{M}])/iu;
@@ -71,7 +76,9 @@ function schema(language: LanguageCode) {
 const HELPERS = `- The quoted text in a "Confirmed" line is a question the user sent to that person, who said yes to it. So the thing is agreed, not finished: say it will happen.
 - Speak about helpers by name, for example who will bring it. Do not repeat the question.`;
 
-const DONE_ALONE = `- The thing is already finished: say in one sentence what was done, in words that mean it is complete, such as "de diya hai" or "has been returned". Do not say it will happen, and do not add "ho gaya" at the end.
+const DONE_ALONE = `- The thing is already finished: say in one sentence what was done, with the action from the "Asked for" line in words that mean it is complete, such as "de diya hai", "has been returned" or "has been paid". Do not say it will happen, and do not add "ho gaya" at the end.
+- Say only that. Leave out the day it was due. Write nothing about a receipt, a next step or anything else that is not in the lines.
+- "The user" is the person you write for, and those words never appear in the reply. The person you are talking to did nothing.
 - Nobody helped, so name nobody except the person you are talking to. Do not mention "the user".`;
 
 const GIVES_TO_USER = /\b(mujhe|mujhko|mereko|mere ko)\b.*\b(de|dena|do|doge|dogi|dega|degi|lauta|la|laa|pahucha)\b|\b(give|return|bring|hand|send)\b.*\bme\b|मुझे.*(दे|दो|लौटा|ला)/i;
@@ -112,7 +119,7 @@ function systemPrompt(input: ReplyInput): string {
 Return only JSON: {${KEYS[language].map((key) => `"${key}": string`).join(", ")}}.
 
 Rules:
-- ${language === "hi-IN" ? `"roman" is the reply in simple spoken Hinglish in Roman letters. Common words such as dawai, notes and Saturday are fine.\n- "devanagari" is exactly the same sentence, word for word, written in Devanagari letters. Every name (also the first one, with Mr or Mrs) and every English word is spelled by its sound, never translated. No Roman letters are left.` : "Write only in simple, natural English. The lines may be in Hindi: put their meaning into English, and use no Hindi words except names."}
+- ${language === "hi-IN" ? `"roman" is the reply in simple spoken Hinglish in Roman letters. Common words such as dawai, notes and Saturday are fine.\n- "devanagari" is exactly the same sentence, word for word, written in Devanagari letters. Every name (also the first one, with Mr or Mrs) and every English word is spelled by its sound, never translated. No Roman letters are left.` : "Write only in simple, natural English. The lines may be in Hindi: put their meaning into English, and use no Hindi words except names. Name the thing every time: never write it, them, this or that. Use plain words and no idioms."}
 - ${language === "hi-IN" ? '"roman" starts' : "Start"} with their name: "${askedBy.name}, ...".
 - One or two short sentences, at most 160 characters. Say who does what, and when if it is known. Then stop: no reassurance or filler after it.
 - You are speaking to ${askedBy.name}. After the first word, never say "${askedBy.name}" again: their things are ${yours(input)}, or leave the owner out.
@@ -150,7 +157,9 @@ function brokenRule(text: string, input: ReplyInput): string | null {
   if (!text) return "it is empty";
   if (text.length > MAX_LENGTH) return "it is too long";
   if (GENDERED.test(text)) return "it shows the user's gender";
+  if (/\bthe user\b/i.test(text)) return 'it says "the user"';
   if (OVERCLAIMS.test(text) || (!wasDoneAlone(input) && I_DID.test(text))) return "it overclaims";
+  if (wasDoneAlone(input) && NOT_FINISHED.test(text)) return "it must only say that the thing is finished, and that the user did it";
   if (WRONG_YOU[audienceOf(askedBy)].some((you) => you.test(text))) return "it uses the wrong word for you";
   // The name is written as the user gave it, so it says nothing about the language.
   const words = text.replaceAll(askedBy.name, "");
@@ -180,14 +189,22 @@ export async function buildReply(input: ReplyInput): Promise<Reply> {
   if (!input.confirmedFacts.some((fact) => fact.startsWith("Confirmed:"))) {
     throw new Error("Nothing is confirmed yet, so there is nothing to tell.");
   }
+  let followUp: ChatMessage[] = [];
   try {
     return await withOneRetry(async () => {
-      const answer = await chatJson(systemPrompt(input), input.confirmedFacts.join("\n"), "reply", schema(input.language));
+      const answer = await chatJson(systemPrompt(input), input.confirmedFacts.join("\n"), "reply", schema(input.language), followUp);
       const [text, copy] = KEYS[input.language].map((key) =>
         String((answer as Record<string, unknown> | null)?.[key] ?? "").trim(),
       );
       const broken = brokenRule(text, input) ?? (copy === undefined ? null : brokenCopy(copy, text, input));
-      if (broken) throw new SarvamError(`The reply broke a rule: ${broken}.`, true);
+      if (broken) {
+        // Asked the same way, the model would make the same mistake.
+        followUp = [
+          { role: "assistant", content: JSON.stringify(answer) },
+          { role: "user", content: `That breaks a rule: ${broken}. Write it again and follow every rule.` },
+        ];
+        throw new SarvamError(`The reply broke a rule: ${broken}.`, true);
+      }
       if (copy === undefined) return { text, spoken: text };
       const name = familyName(input.askedBy.name);
       return { text, spoken: name ? copy.replace(/^[^,]+,/, `${name},`) : copy };
@@ -196,4 +213,33 @@ export async function buildReply(input: ReplyInput): Promise<Reply> {
     console.error("Reply text failed, using the safe sentence.", error);
   }
   return safeReply(input);
+}
+
+/** A reply for someone who chose one of the eleven languages. */
+export interface AskerReply extends Reply {
+  original: string;     // Hindi or English, for the user to read next to text
+  translated: boolean;  // false when text is still the English original, because the translation failed its check
+}
+
+/** buildReply() in the asker's own language. Hindi and English are written directly, the others are translated from English. */
+export async function buildReplyIn(input: Omit<ReplyInput, "language">, language: AskLanguage): Promise<AskerReply> {
+  if (language === "hi-IN" || language === "en-IN") {
+    const reply = await buildReply({ ...input, language });
+    return { ...reply, original: reply.text, translated: true };
+  }
+  // From Hindi, Mayura adds things nobody said, such as "I" and "your email". From English it does not.
+  const english: ReplyInput = { ...input, language: "en-IN" };
+  const { text: original } = await buildReply(english);
+  // The safe sentence holds the task as a note, "Pay the bill: it is done". Translated, that reads as an order to the asker.
+  if (original === safeReply(english).text) return { text: original, spoken: original, original, translated: false };
+  const { text, translated } = await translate(original, "en-IN", language, [input.askedBy.name, ...helperNames(input)]);
+  return { text, spoken: text, original, translated };
+}
+
+/** "Riya", but not "Medical shop": that is a thing, and it is right to translate it. */
+function helperNames({ confirmedFacts }: Pick<ReplyInput, "confirmedFacts">): string[] {
+  return confirmedFacts.flatMap((fact) => {
+    const name = fact.match(/^Confirmed: (.+?) said yes to "/)?.[1];
+    return name && name.split(" ").every((word) => word[0] !== word[0].toLowerCase()) ? [name] : [];
+  });
 }

@@ -1,5 +1,4 @@
-import { ASK_LANGUAGES } from "@/lib/askLanguages";
-import type { AskLanguage } from "@/lib/asks";
+import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { badRequest, fromStore } from "@/lib/http";
 import { isoTime } from "@/lib/isoTime";
 import { addAsk, listAsks } from "@/lib/store";
@@ -8,7 +7,7 @@ import type { Relation } from "@/lib/types";
 const MAX_TEXT = 500;
 const MAX_NAME = 60;
 const RELATIONS: Relation[] = ["parent", "family", "friend", "other"];
-const LANGUAGES = Object.keys(ASK_LANGUAGES) as AskLanguage[];
+const LANGUAGES = Object.keys(LANGUAGE_NAMES) as AskLanguage[];
 
 /** The user's own asks. */
 export async function GET(request: Request) {

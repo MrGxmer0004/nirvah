@@ -9,7 +9,9 @@ export const buttonStyles = {
   quiet: `${BASE} text-soft underline underline-offset-4`,
 };
 
-export const titleStyle = "font-serif text-[2.5rem] leading-[1.12] tracking-tight text-balance break-words";
+// Other languages have longer words and taller letters than English, and a word must not be cut in half.
+export const titleStyle =
+  "font-serif text-[2.5rem] leading-[1.12] tracking-tight text-balance break-words [&:not(:lang(en))]:text-[1.75rem] [&:not(:lang(en))]:leading-snug [&:not(:lang(en))]:tracking-normal";
 /** Someone's own words, or the one fact a card is about. */
 export const quoteStyle = "font-serif text-[1.625rem] leading-snug break-words";
 
