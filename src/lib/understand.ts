@@ -1,10 +1,12 @@
-import { SarvamError, chatJson, withOneRetry } from "./sarvam";
+import { GENDERED } from "./gender";
+import { SarvamError, chatJson, type ChatMessage } from "./sarvam";
 import type { DraftStep, Relation, Understood } from "./types";
 import { UNDERSTAND_SYSTEM_PROMPT, UNDERSTOOD_SCHEMA } from "./understandPrompt";
 
 const RELATIONS: Relation[] = ["parent", "family", "friend", "other"];
 const MAX_STEPS = 3;
 const SHOP_WORDS = /shop|store|medical|chemist|pharmacy|clinic|hospital|office|bank|tailor|bakery|laundry|service|centre|center|mechanic/i;
+const IS_SHOP = new RegExp(`${SHOP_WORDS.source}|dukaa?n|wala|wale|दुकान`, "i");
 
 // Section 22.7 fixes these, so code decides them and not the model.
 const PARENT_WORDS = /^(mummy|mumma|mum|mom|mama|maa|ma|amma|mother|papa|dad|daddy|baba|appa|father|मम्मी|माँ|मां|पापा)$/i;
@@ -12,6 +14,14 @@ const FAMILY_WORDS = /\b(didi|di|bhaiya|bhai|behen|sister|brother|dada|dadi|nana
 
 // Places cannot answer a message.
 const PLACE_WORDS = /^(the )?(main )?(gate|hostel|home|ghar|class|college|school|station|room|mess|market)$/i;
+
+// "Chashma ready hai." tells the shop what it knows. "Kya ready hai?" and "Jab ready hai, batana" still ask for something.
+const READY = /\b(ready|taiyaa?r|tayyaa?r) (hai|hain|ho (gaya|gayi|gaye|chuka|chuki|chuke) (hai|hain))\b|(तैयार|रेडी) (है|हैं)/i;
+const NOT_YET = /\?\s*$|\b(jab|agar|tak)\b|जब|अगर|तक/i;
+
+function saysReady(message: string): boolean {
+  return message.split(/(?<=[.!?।\n])/).some((sentence) => READY.test(sentence) && !NOT_YET.test(sentence));
+}
 
 const NO_REQUEST: Understood = {
   hasRequest: false,
@@ -76,6 +86,8 @@ function checkSteps(value: unknown, transcript: string, asker: string, hasBlocke
     // The person who asked hears back at the end, not as a request.
     if (to.toLowerCase() === asker.toLowerCase()) continue;
     if (PLACE_WORDS.test(to)) continue;
+    // A shop has nothing left to do for a thing that is ready.
+    if (IS_SHOP.test(to) && saysReady(message)) continue;
     // A person nobody mentioned was made up by the model.
     if (!SHOP_WORDS.test(to) && !wasSpoken(to, transcript)) continue;
 
@@ -97,6 +109,12 @@ function checkSteps(value: unknown, transcript: string, asker: string, hasBlocke
     .slice(0, MAX_STEPS);
 }
 
+/** "Shanivaar को" becomes "Shanivaar ko". A day in Devanagari is left whole, so this never mixes scripts itself. */
+function romanEnding(due: string): string {
+  const roman = due.replace(/से पहले$/, "se pehle").replace(/को$/, "ko").replace(/तक$/, "tak");
+  return NOT_ROMAN.test(roman) ? due : roman;
+}
+
 function checkUnderstood(value: unknown, transcript: string): Understood {
   if (typeof value !== "object" || value === null) throw unreadable();
   const raw = value as Record<string, unknown>;
@@ -113,7 +131,7 @@ function checkUnderstood(value: unknown, transcript: string): Understood {
   }
 
   const blocker = text(raw.blocker) || null;
-  const due = text(raw.dueSpoken).replace(/से पहले$/, "se pehle").replace(/को$/, "ko").replace(/तक$/, "tak");
+  const due = romanEnding(text(raw.dueSpoken));
   // Speech arrives partly in Devanagari, and the model may answer in Roman letters.
   const dueWasSpoken = NOT_ROMAN.test(transcript) || transcript.toLowerCase().includes(due.toLowerCase());
 
@@ -127,9 +145,68 @@ function checkUnderstood(value: unknown, transcript: string): Understood {
   };
 }
 
-export async function understandRecap(transcript: string): Promise<Understood> {
-  return withOneRetry(async () => {
-    const answer = await chatJson(UNDERSTAND_SYSTEM_PROMPT, transcript, "understood", UNDERSTOOD_SCHEMA);
-    return checkUnderstood(answer, transcript);
+const GREETING = /^(?:(?:hi+|hey|hello|namaste|namaskar|arre|oye|yaar|dear|suno|नमस्ते|अरे)[\s,!]+)+/i;
+const TITLE = "(?:\\s+(?:ji|bhai|bhaiya|didi|uncle|aunty|yaar|जी|भाई|भैया|दीदी))*";
+const ABOUT_THEM = "(?!['’]s|\\s+(?:ka|ke|ki|ko|se|ne|is|has|was|का|के|की|को|से|ने)(?![\\p{L}\\p{M}]))";
+
+/** Does a message talk about its own recipient by name? "Riya, kya..." and "Hi Riya, ..." are only greetings. */
+function namesRecipient({ to, text: message }: DraftStep): boolean {
+  const name = (SHOP_WORDS.test(to) ? to : to.split(/\s+/)[0]).toLowerCase();
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rest = message.replace(GREETING, "");
+  // Without a "Hi" in front, only a comma or the like shows that the name is a greeting.
+  const end = rest === message ? "\\s*[,!.:\\n–-]" : `(?![\\p{L}\\p{M}])${ABOUT_THEM}`;
+  const body = rest.replace(new RegExp(`^${escaped}${TITLE}${end}`, "iu"), "");
+  if (new RegExp(`(?<![\\p{L}\\p{M}])${escaped}(?![\\p{L}\\p{M}])`, "iu").test(body)) return true;
+  const sound = skeleton(name);
+  return sound.length > 1 && body.split(/[^\p{L}\p{M}]+/u).some((word) => NOT_ROMAN.test(word) && skeleton(word) === sound);
+}
+
+/** What the model should put right, in words it can act on. The answer is usable even so. */
+function findProblems({ dueSpoken, steps }: Understood): string[] {
+  const problems = steps.flatMap((step) => {
+    const found: string[] = [];
+    const gendered = step.text.match(GENDERED)?.[0];
+    if (gendered) {
+      found.push(`The message to ${step.to} says "${gendered}", which shows the user's gender. Reword it without that verb form.`);
+    }
+    if (namesRecipient(step)) {
+      found.push(`The message to ${step.to} uses the name "${step.to}", but ${step.to} is the one reading it. Say "tum" or "you" instead.`);
+    }
+    return found;
   });
+  if (dueSpoken && NOT_ROMAN.test(dueSpoken)) {
+    problems.push(`dueSpoken is "${dueSpoken}". Write all of it in Roman letters, by its sound.`);
+  }
+  return problems;
+}
+
+async function ask(transcript: string, followUp?: ChatMessage[]) {
+  const answer = await chatJson(UNDERSTAND_SYSTEM_PROMPT, transcript, "understood", UNDERSTOOD_SCHEMA, followUp);
+  const understood = checkUnderstood(answer, transcript);
+  return { answer, understood, problems: findProblems(understood) };
+}
+
+/** Never calls Sarvam more than twice, and never waits: a rate limit goes straight to the user. */
+export async function understandRecap(transcript: string): Promise<Understood> {
+  let first: Awaited<ReturnType<typeof ask>>;
+  try {
+    first = await ask(transcript);
+  } catch (error) {
+    if (error instanceof SarvamError && error.canRetry) return (await ask(transcript)).understood;
+    throw error;
+  }
+  if (first.problems.length === 0) return first.understood;
+
+  try {
+    const second = await ask(transcript, [
+      { role: "assistant", content: JSON.stringify(first.answer) },
+      { role: "user", content: `Fix only this and return the whole JSON again:\n- ${first.problems.join("\n- ")}` },
+    ]);
+    if (second.understood.hasRequest && second.problems.length <= first.problems.length) return second.understood;
+  } catch (error) {
+    console.error("The second try failed, keeping the first answer.", error);
+  }
+  // The user reads and can edit every message, so a clumsy one is better than none.
+  return first.understood;
 }

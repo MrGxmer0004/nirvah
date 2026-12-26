@@ -53,13 +53,25 @@ interface ChatResponse {
   choices?: { finish_reason?: string; message?: { content?: string | null } }[];
 }
 
-/** Asks sarvam-105b for JSON in the given schema. Returns the parsed, unchecked value. */
-export async function chatJson(system: string, user: string, name: string, schema: object): Promise<unknown> {
+export interface ChatMessage { role: "user" | "assistant"; content: string }
+
+/**
+ * Asks sarvam-105b for JSON in the given schema. Returns the parsed, unchecked value.
+ * followUp continues the chat, for example with the last answer and what to fix in it.
+ */
+export async function chatJson(
+  system: string,
+  user: string,
+  name: string,
+  schema: object,
+  followUp: ChatMessage[] = [],
+): Promise<unknown> {
   const data = await callSarvam<ChatResponse>("/v2/chat/completions", {
     model: "sarvam-105b",
     messages: [
       { role: "system", content: system },
       { role: "user", content: user },
+      ...followUp,
     ],
     max_tokens: 3000,
     temperature: 0, // the same recap should give the same task

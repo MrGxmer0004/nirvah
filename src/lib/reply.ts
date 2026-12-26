@@ -1,3 +1,4 @@
+import { GENDERED } from "./gender";
 import { SarvamError, chatJson, withOneRetry } from "./sarvam";
 import type { Asker, LanguageCode, Relation, Reply, ReplyInput } from "./types";
 
@@ -14,10 +15,6 @@ type Audience = Relation | "elder";
 function audienceOf({ name, relation }: Asker): Audience {
   return relation !== "parent" && ELDER.test(name.trim()) ? "elder" : relation;
 }
-
-// The app does not know the user's gender, so these forms must not reach the asker.
-const GENDERED =
-  /\b\w*(unga|ungi|oonga|oongi)\b|\b(raha|rahi|sakta|sakti|gaya|gayi|aaya|aayi|chuka|chuki|wala|wali) (hoon|hun|hu)\b|(ूँ|ूं|ऊँ|ऊं)(गा|गी)|(रहा|रही|सकता|सकती|गया|गयी|गई|आया|आयी|आई|चुका|चुकी|वाला|वाली) (हूँ|हूं)/i;
 
 // "I did everything" hides who confirmed what.
 const OVERCLAIMS = /\bsab( kuch)? (kar diya|ho gaya)\b|\bi('ve| have)? (did|done) everything\b|सब( कुछ)? (कर दिया|हो गया)/i;

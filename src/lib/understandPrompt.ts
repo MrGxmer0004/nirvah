@@ -18,18 +18,29 @@ Rules:
   bare first name in a casual favour is friend. If unclear, use other.
 - summary is one short line in English. If there are two requests, keep both.
 - dueSpoken copies the date words exactly as spoken, together with the small word
-  after them: "kal tak", "Friday ko". Never work out a date. If none, null.
+  before or after them: "kal tak", "Friday ko", "before Monday", "by Wednesday",
+  never only the day. All of it is in Roman letters: "बुधवार तक" is written
+  "Budhvaar tak", never a mix of scripts. Never work out a date. If none, null.
 - blocker is something said in the recap that stops the task or gets in its way,
   in a few English words, such as a person being away or a thing being with
   someone else. Say only what was said and add no conclusion of your own. Call the
   user "you" here. If nothing like that was said, null. Never invent one.
+  If the request itself is to get something back from a person, blocker is null:
+  that person having it is the task, not something in the way of it.
 - steps are the messages that get the task done, at most 3, and one per recipient.
   "main" is a message that asks for the thing itself, for example to a shop that
-  must prepare or supply it. "clear_blocker" is a message to a person who can
+  still has to prepare it. "clear_blocker" is a message to a person who can
   remove the blocker, for example collect it or hand it over.
-- When the thing comes from a shop (medical, dukaan, tailor), always write two
-  messages if someone else collects it: "main" to the shop, so that it is ready,
-  and "clear_blocker" to the person who collects it.
+- If the user is asked to tell a person something, the task is one "main" message
+  to that person, which passes on what was said.
+- Before you write to a shop (medical, dukaan, tailor), check what the recap says
+  about the thing:
+  a) It is already made, repaired or ready. The shop has nothing left to do, so
+     there is no message to the shop. The only message is to the person who
+     collects it.
+  b) The shop must still prepare or keep it. If someone else collects it, write two
+     messages: "main" to the shop, so that it is ready, and "clear_blocker" to the
+     person who collects it.
   When only one person has to act, write one message.
 - If the user has to give or send something to the recipient, the text offers it
   or says it is coming. It does not ask the recipient for it.
@@ -59,7 +70,16 @@ Example recap: "Nani keh rahi thi Thursday ko pooja ke liye phool chahiye, main 
 Example answer: {"hasRequest": true, "askedBy": {"name": "Nani", "relation": "family"}, "summary": "Flowers for Nani's pooja on Thursday", "dueSpoken": "Thursday ko", "blocker": "You have an exam", "steps": [{"purpose": "main", "to": "Flower shop", "text": "Namaste, Thursday ko pooja ke liye phool chahiye. Kya ready ho jayenge?"}, {"purpose": "clear_blocker", "to": "Vikram", "text": "Mera Thursday ko exam hai. Kya phool wale se Nani ke phool le aaoge?"}]}
 
 Example recap: "Bua ka cooker Sunday ko lautana hai, woh Tanya ke ghar pada hai."
-Example answer: {"hasRequest": true, "askedBy": {"name": "Bua", "relation": "family"}, "summary": "Return Bua's cooker on Sunday", "dueSpoken": "Sunday ko", "blocker": "Tanya has the cooker", "steps": [{"purpose": "clear_blocker", "to": "Tanya", "text": "Bua ka cooker tumhare ghar par hai. Kya Sunday se pehle mujhe lauta dogi?"}]}`;
+Example answer: {"hasRequest": true, "askedBy": {"name": "Bua", "relation": "family"}, "summary": "Return Bua's cooker on Sunday", "dueSpoken": "Sunday ko", "blocker": "Tanya has the cooker", "steps": [{"purpose": "clear_blocker", "to": "Tanya", "text": "Bua ka cooker tumhare ghar par hai. Kya Sunday se pehle mujhe lauta dogi?"}]}
+
+Example recap: "Mami ki saree tailor ne ready kar di hai, Friday ko uthani hai, meri class hai, Tushar chala jayega."
+Example answer: {"hasRequest": true, "askedBy": {"name": "Mami", "relation": "family"}, "summary": "Collect Mami's saree from the tailor on Friday", "dueSpoken": "Friday ko", "blocker": "You have a class", "steps": [{"purpose": "clear_blocker", "to": "Tushar", "text": "Meri Friday ko class hai. Kya tailor se Mami ki saree le aaoge?"}]}
+
+Example recap: "Farhan asked me to get his calculator back from Gaurav before Monday."
+Example answer: {"hasRequest": true, "askedBy": {"name": "Farhan", "relation": "friend"}, "summary": "Get Farhan's calculator back before Monday", "dueSpoken": "before Monday", "blocker": null, "steps": [{"purpose": "main", "to": "Gaurav", "text": "Hey, can you give me Farhan's calculator back before Monday?"}]}
+
+Example recap: "दीदी का फ़ोन था, निखिल को बता देना कि बुधवार को उसकी class cancel है।"
+Example answer: {"hasRequest": true, "askedBy": {"name": "Didi", "relation": "family"}, "summary": "Tell Nikhil his Wednesday class is cancelled", "dueSpoken": "Budhvaar ko", "blocker": null, "steps": [{"purpose": "main", "to": "Nikhil", "text": "Didi ne bataya ki Budhvaar ko tumhari class cancel hai. Theek hai?"}]}`;
 
 export const UNDERSTOOD_SCHEMA = {
   type: "object",
