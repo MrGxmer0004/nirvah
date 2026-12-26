@@ -19,19 +19,20 @@ function errorForStatus(status: number): SarvamError {
   return new SarvamError("Sarvam is not answering properly right now.", status >= 500);
 }
 
-export async function callSarvam<T>(path: string, body: FormData | object): Promise<T> {
+/** Sends the body with POST. Without a body it is a GET, for example to ask how a job is going. */
+export async function callSarvam<T>(path: string, body?: FormData | object): Promise<T> {
   const key = process.env.SARVAM_API_KEY;
   if (!key) throw new SarvamError("The Sarvam key is missing. Check .env.local and restart the server.");
 
   const isForm = body instanceof FormData;
   try {
     const response = await fetch(BASE_URL + path, {
-      method: "POST",
+      method: body ? "POST" : "GET",
       headers: {
         "api-subscription-key": key,
-        ...(isForm ? {} : { "Content-Type": "application/json" }),
+        ...(isForm || !body ? {} : { "Content-Type": "application/json" }),
       },
-      body: isForm ? body : JSON.stringify(body),
+      body: isForm || !body ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) {

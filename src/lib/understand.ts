@@ -50,7 +50,7 @@ const DEVANAGARI: Record<string, string> = {
 };
 
 /** The consonants of a word, so that "Rohan" and "रोहन" both become "rn". */
-function skeleton(word: string): string {
+export function skeleton(word: string): string {
   const roman = [...word.normalize("NFD").toLowerCase()].map((letter) => DEVANAGARI[letter] ?? letter).join("");
   return roman
     .replace(/ph|f/g, "p").replace(/w/g, "v").replace(/z/g, "j").replace(/q/g, "k").replace(/x/g, "ks")
@@ -75,7 +75,7 @@ function checkRelation(name: string, fromModel: unknown): Relation {
   return RELATIONS.find((known) => known === fromModel) ?? "other";
 }
 
-function checkSteps(value: unknown, transcript: string, asker: string, hasBlocker: boolean): DraftStep[] {
+export function checkSteps(value: unknown, transcript: string, asker: string, hasBlocker: boolean): DraftStep[] {
   if (!Array.isArray(value)) throw unreadable();
   const byRecipient = new Map<string, DraftStep>();
 
@@ -110,7 +110,7 @@ function checkSteps(value: unknown, transcript: string, asker: string, hasBlocke
 }
 
 /** "Shanivaar को" becomes "Shanivaar ko". A day in Devanagari is left whole, so this never mixes scripts itself. */
-function romanEnding(due: string): string {
+export function romanEnding(due: string): string {
   const roman = due.replace(/से पहले$/, "se pehle").replace(/को$/, "ko").replace(/तक$/, "tak");
   return NOT_ROMAN.test(roman) ? due : roman;
 }
@@ -163,7 +163,7 @@ function namesRecipient({ to, text: message }: DraftStep): boolean {
 }
 
 /** What the model should put right, in words it can act on. The answer is usable even so. */
-function findProblems({ dueSpoken, steps }: Understood): string[] {
+export function findProblems({ dueSpoken, steps }: Understood): string[] {
   const problems = steps.flatMap((step) => {
     const found: string[] = [];
     const gendered = step.text.match(GENDERED)?.[0];

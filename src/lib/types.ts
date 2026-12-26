@@ -16,6 +16,7 @@ export interface Understood {
   dueSpoken: string | null;   // date words exactly as spoken
   blocker: string | null;     // "Papa is away", or null
   steps: DraftStep[];         // at most 3
+  sensitive?: boolean;        // true when an ask wants an OTP, PIN, password or money sent
 }
 
 export interface ReplyInput {
