@@ -38,7 +38,7 @@ export function TimePicker({
       }}
     >
       <label className="flex flex-col gap-1">
-        <span className="font-semibold">{label}</span>
+        <span className="font-medium">{label}</span>
         <input
           type="datetime-local"
           className={`${fieldStyle} min-h-12 min-w-0 appearance-none`}

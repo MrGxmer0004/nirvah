@@ -27,7 +27,7 @@ export function CannotForm({
       }}
     >
       <label className="flex flex-col gap-1">
-        <span className="font-semibold">Want to say why? {name} will see it.</span>
+        <span className="font-medium">Want to say why? {name} will see it.</span>
         <textarea
           className={`${fieldStyle} min-h-24 resize-none`}
           value={words}

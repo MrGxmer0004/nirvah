@@ -10,7 +10,7 @@ import { dayAndTime, endOfDay, endOfWeek, inDays, indiaDay } from "@/lib/indiaTi
 import { buildSmsLink } from "@/lib/sms";
 import type { Relation } from "@/lib/types";
 import { HoldToSpeak } from "./HoldToSpeak";
-import { Button, Card, Choices, Problem, buttonStyles, fieldStyle } from "./ui";
+import { Accented, Button, Card, Choices, Problem, buttonStyles, fieldStyle, titleStyle } from "./ui";
 
 const MAX_TEXT = 500;
 type When = "today" | "tomorrow" | "thisWeek" | "pickDay" | "noHurry";
@@ -106,8 +106,8 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
       </label>
 
       <div className="flex flex-col gap-3">
-        <h1 className="text-3xl leading-tight font-bold break-words">
-          <label htmlFor="ask">{words.what(owner)}</label>
+        <h1 className={titleStyle}>
+          <label htmlFor="ask"><Accented text={words.what(owner)} accent={owner} /></label>
         </h1>
         <textarea
           id="ask"
@@ -135,7 +135,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
         />
         {when === "pickDay" && (
           <label className="flex flex-col gap-1">
-            <span className="font-semibold">{words.day}</span>
+            <span className="font-medium">{words.day}</span>
             <input
               type="date"
               className={`${fieldStyle} min-h-12 min-w-0 appearance-none`}
@@ -149,7 +149,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className="text-xl font-bold">{words.name}</span>
+        <span className="font-serif text-[1.75rem] leading-tight">{words.name}</span>
         <input
           className={fieldStyle}
           value={name}
@@ -200,7 +200,7 @@ function SentAsk({ askCode, owner, sent, language }: {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 role="status" className="text-3xl leading-tight font-bold break-words">{words.sent(owner)}</h1>
+      <h1 role="status" className={titleStyle}><Accented text={words.sent(owner)} accent={owner} /></h1>
       <Card className="flex flex-col gap-4">
         <p>{words.sentPage}</p>
         <a className={buttonStyles.main} href={path}>{words.openPage}</a>

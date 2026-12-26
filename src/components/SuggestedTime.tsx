@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { dayAndTime } from "@/lib/indiaTime";
 import { TimePicker } from "./TimePicker";
-import { Button, Card } from "./ui";
+import { Button, Card, quoteStyle, titleStyle } from "./ui";
 
 export interface Suggestion { at: string; reason: string; now: number }
 
@@ -20,7 +20,7 @@ export function SuggestedTime({
   const [changing, setChanging] = useState(false);
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-3xl leading-tight font-bold">When will you do it?</h1>
+      <h1 className={titleStyle}>When will you do it?</h1>
       <Card className="flex flex-col gap-4">
         {dueSpoken && <p className="text-soft">They said: {dueSpoken}</p>}
         {changing ? (
@@ -28,7 +28,7 @@ export function SuggestedTime({
         ) : (
           <>
             <div>
-              <p className="text-2xl font-semibold">{dayAndTime(suggestion.at)}</p>
+              <p className={quoteStyle}>{dayAndTime(suggestion.at)}</p>
               <p className="text-soft">{suggestion.reason}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">

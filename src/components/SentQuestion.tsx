@@ -12,7 +12,7 @@ export function SentQuestion({
 }) {
   return (
     <div role="status" className="flex flex-col gap-3">
-      <p className="text-xl font-semibold">{copied ? "Copied. Sent?" : "Sent?"}</p>
+      <p className="text-xl font-medium">{copied ? "Copied. Sent?" : "Sent?"}</p>
       <div className="grid grid-cols-2 gap-3">
         <Button onClick={onNotYet}>Not yet</Button>
         <Button look="main" onClick={onYes}>Yes</Button>

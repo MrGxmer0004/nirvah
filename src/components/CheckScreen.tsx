@@ -1,5 +1,5 @@
 import type { Understood } from "@/lib/types";
-import { Button, Card } from "./ui";
+import { Button, Card, quoteStyle, titleStyle } from "./ui";
 
 export function CheckScreen({
   understood,
@@ -20,13 +20,13 @@ export function CheckScreen({
   ];
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-3xl leading-tight font-bold">Is this right?</h1>
+      <h1 className={titleStyle}>Is this right?</h1>
       <Card>
         <dl className="flex flex-col gap-4">
           {rows.map(([label, value]) => (
             <div key={label}>
               <dt className="text-soft">{label}</dt>
-              <dd className="text-xl font-semibold">{value}</dd>
+              <dd className={quoteStyle}>{value}</dd>
             </div>
           ))}
         </dl>

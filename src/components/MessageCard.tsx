@@ -39,7 +39,7 @@ export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (ac
   return (
     <Card aria-label={`Message to ${step.to}`} className="flex flex-col gap-4">
       <div>
-        <h2 className="text-xl font-bold">To {step.to}</h2>
+        <h2 className="font-serif text-[1.75rem] leading-tight">To {step.to}</h2>
         {step.phone && <p className="text-soft">{step.phone}</p>}
       </div>
       <p className="whitespace-pre-wrap" lang="hi-Latn">{step.text}</p>
@@ -77,7 +77,7 @@ export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (ac
 
       {step.state === "sent" && (
         <>
-          <p className="rounded-2xl bg-warn-soft px-4 py-3 text-warn">Asked {step.to}. Not confirmed yet.</p>
+          <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">Asked {step.to}. Not confirmed yet.</p>
           <div className="grid grid-cols-2 gap-3">
             <Button onClick={() => onAction({ type: "cannot" })}>They can&apos;t</Button>
             <Button look="main" onClick={() => onAction({ type: "said_yes" })}>They said yes</Button>
@@ -86,12 +86,12 @@ export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (ac
       )}
 
       {step.state === "confirmed" && (
-        <p className="rounded-2xl bg-good-soft px-4 py-3 text-good">{step.to} said yes.</p>
+        <p className="rounded-box bg-good-soft px-4 py-3 text-good">{step.to} said yes.</p>
       )}
 
       {step.state === "declined" && (
         <>
-          <p className="rounded-2xl bg-warn-soft px-4 py-3 text-warn">{step.to} can&apos;t do it.</p>
+          <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">{step.to} can&apos;t do it.</p>
           <Button look="main" onClick={() => setEditing(true)}>Ask someone else</Button>
         </>
       )}
@@ -125,7 +125,7 @@ export function EditMessage({
           if (ready) onSave(to.trim(), phone.trim(), text.trim());
         }}
       >
-        <h2 className="text-xl font-bold">{title ?? (declined ? "Ask someone else" : "Edit the message")}</h2>
+        <h2 className="font-serif text-[1.75rem] leading-tight">{title ?? (declined ? "Ask someone else" : "Edit the message")}</h2>
         <label className="flex flex-col gap-1">
           <span className="text-soft">To</span>
           <input className={fieldStyle} value={to} onChange={(event) => setTo(event.target.value)} />

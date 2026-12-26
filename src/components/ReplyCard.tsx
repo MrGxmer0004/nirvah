@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button, Card } from "./ui";
+import { Button, Card, quoteStyle } from "./ui";
 
 export function ReplyCard({
   name,
@@ -31,7 +31,7 @@ export function ReplyCard({
 
   return (
     <Card aria-label={`Reply for ${name}`} className="flex flex-col gap-5">
-      <p className="text-3xl leading-snug font-semibold break-words" lang={/\p{Script=Devanagari}/u.test(text) ? "hi" : undefined}>
+      <p className={quoteStyle} lang={/\p{Script=Devanagari}/u.test(text) ? "hi" : undefined}>
         {text}
       </p>
       {audioBase64 && !broken ? (
@@ -50,7 +50,7 @@ export function ReplyCard({
           </Button>
         </>
       ) : (
-        <p role="status" className="rounded-2xl bg-accent-soft px-4 py-3">Read this out to {name}</p>
+        <p role="status" className="rounded-box bg-accent-soft px-4 py-3">Read this out to {name}</p>
       )}
       <Button className="w-full" disabled={working} onClick={onTold}>{toldLabel}</Button>
     </Card>

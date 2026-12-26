@@ -6,7 +6,7 @@ import { changeTask, openTask, removeTask } from "@/lib/taskStore";
 import type { SavedTask } from "@/lib/tasks";
 import { updateAskOf } from "@/lib/useAsks";
 import { CannotForm } from "./CannotForm";
-import { Button, Card, Problem } from "./ui";
+import { Button, Card, Problem, quoteStyle, titleStyle } from "./ui";
 
 /** An ask for a code, password or money. Nothing can be marked done until the user has checked who sent it. */
 export function SensitiveAsk({ task, askId, name }: { task: SavedTask; askId: string; name: string }) {
@@ -31,12 +31,12 @@ export function SensitiveAsk({ task, askId, name }: { task: SavedTask; askId: st
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-3xl leading-tight font-bold">Check this one first</h1>
+        <h1 className={titleStyle}>Check this one first</h1>
         <p className="mt-1 break-words text-soft">For {name}</p>
       </div>
       <Problem>This asks for a code, password or money. Call them first to check it&apos;s really them.</Problem>
       <Card aria-label={`What ${name} wrote`}>
-        <p className="text-xl break-words whitespace-pre-wrap">{task.transcript.trim()}</p>
+        <p className={`${quoteStyle} whitespace-pre-wrap`}>{task.transcript.trim()}</p>
       </Card>
       {problem && <Problem>{problem}</Problem>}
       {saying ? (

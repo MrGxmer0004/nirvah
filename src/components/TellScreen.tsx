@@ -7,7 +7,7 @@ import { confirmedFacts, type SavedTask } from "@/lib/tasks";
 import type { LanguageCode } from "@/lib/types";
 import { ReplyCard } from "./ReplyCard";
 import { SendReply } from "./SendReply";
-import { Button, Problem } from "./ui";
+import { Button, Problem, quoteStyle, titleStyle } from "./ui";
 
 interface Reply { text: string; audioBase64: string | null }
 
@@ -59,7 +59,7 @@ export function TellScreen({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-3xl leading-tight font-bold">Tell {asker.name}</h1>
+      <h1 className={titleStyle}>Tell {asker.name}</h1>
       {task.askLanguage && !canSpeak(task.askLanguage) && (
         <p className="text-soft">
           {asker.name} chose <span lang={task.askLanguage}>{ASK_LANGUAGES[task.askLanguage]}</span>. The reply is in English for now.
@@ -92,7 +92,7 @@ export function TellScreen({
         />
       ) : (
         <>
-          {task.replyText && <p className="text-2xl leading-snug font-semibold">{task.replyText}</p>}
+          {task.replyText && <p className={quoteStyle}>{task.replyText}</p>}
           <Button look="main" onClick={make} disabled={working}>
             {working ? "Making the voice reply…" : "Make the voice reply"}
           </Button>

@@ -1,24 +1,31 @@
 @import "tailwindcss";
 
-/* The look lives here. Change these values to restyle the whole app. */
+/* The look lives here, from Soumya's Sage designs. Change these values to restyle the whole app. */
 @theme {
-  --color-page: #fbf7f0;
+  --color-page: #f3f6f4;
   --color-card: #ffffff;
-  --color-ink: #2a2140;
-  --color-soft: #655d78;
-  --color-line: #e3dccf;
-  --color-accent: #b8325f;
-  --color-accent-soft: #fbe6ec;
-  --color-good: #1f6b4a;
-  --color-good-soft: #e0f2e8;
+  --color-ink: #1d2824;
+  --color-soft: #55635d;
+  --color-line: #dce4df;
+  --color-field: #8ca199; /* darker than a card's edge, so it is clear where to type */
+  --color-accent: #254d3e;
+  --color-accent-soft: #e2eee8;
+  --color-good: #254d3e;
+  --color-good-soft: #eef6f2;
   --color-warn: #8a4b08;
   --color-warn-soft: #fdeed6;
+  --radius-box: 6px;
+}
+
+/* next/font sets these two on <html>. Names and messages in other scripts use the phone's own font. */
+@theme inline {
+  --font-sans: var(--font-dm-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
 }
 
 body {
   background: var(--color-page);
   color: var(--color-ink);
-  font-family: ui-rounded, "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 18px;
   line-height: 1.5;
 }

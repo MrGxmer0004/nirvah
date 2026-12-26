@@ -42,12 +42,12 @@ export function ShareLink() {
 
   return (
     <Card aria-label="My ask link" className="flex flex-col gap-4">
-      <h2 className="text-xl font-bold">Share my ask link</h2>
+      <h2 className="font-serif text-[1.75rem] leading-tight">Share my ask link</h2>
       {link ? (
         <>
           <p>Anyone with this link can ask you for something. They need no app.</p>
-          <p className="rounded-2xl bg-page px-4 py-3 break-all select-all">{link}</p>
-          <div className="grid grid-cols-2 gap-3">
+          <p className="rounded-box bg-page px-4 py-3 break-all select-all">{link}</p>
+          <div className="grid grid-cols-[auto_1fr] gap-3">
             <Button onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
             <a className={buttonStyles.second} href={buildSmsLink("", `Need something from me? Ask me here: ${link}`)}>
               Send by SMS
@@ -62,13 +62,13 @@ export function ShareLink() {
             make();
           }}
         >
-          {ended && <p className="rounded-2xl bg-warn-soft px-4 py-3 text-warn">Your old link ended after 30 days without use.</p>}
+          {ended && <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">Your old link ended after 30 days without use.</p>}
           <p>
             What people ask you through the link is kept on a server for 30 days, then deleted. Tasks you add yourself stay on
             this phone.
           </p>
           <label className="flex flex-col gap-1">
-            <span className="font-semibold">Your first name. They will see it.</span>
+            <span className="font-medium">Your first name. They will see it.</span>
             <input
               className={fieldStyle}
               value={name}

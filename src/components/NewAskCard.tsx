@@ -10,7 +10,7 @@ import type { Understood } from "@/lib/types";
 import { answerAsk } from "@/lib/useAsks";
 import { CannotForm } from "./CannotForm";
 import { TimePicker } from "./TimePicker";
-import { Button, Card, Problem } from "./ui";
+import { Button, Card, Problem, quoteStyle } from "./ui";
 
 const RELATIONS = { parent: "Parent", family: "Family", friend: "Friend", other: "" };
 
@@ -65,22 +65,22 @@ export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: numbe
   return (
     <Card aria-label={`Ask from ${ask.from.name}`} className="flex flex-col gap-4">
       <div>
-        <h3 className="text-xl font-bold break-words">{ask.from.name}</h3>
+        <h3 className="text-xl font-medium break-words">{ask.from.name}</h3>
         {RELATIONS[ask.from.relation] && <p className="text-soft">{RELATIONS[ask.from.relation]}</p>}
       </div>
-      <p className="text-xl break-words whitespace-pre-wrap">{ask.text.trim()}</p>
+      <p className={`${quoteStyle} whitespace-pre-wrap`}>{ask.text.trim()}</p>
       <p className="text-soft">{suggestedAt ? `By ${dayAndTime(suggestedAt)}` : "No hurry"}</p>
-      {passed && <p className="rounded-2xl bg-warn-soft px-4 py-3 text-warn">That time has passed. Pick a new one.</p>}
+      {passed && <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">That time has passed. Pick a new one.</p>}
       {problem && <Problem>{problem}</Problem>}
 
-      {working && mode === "answer" && <p role="status" className="font-semibold">{working}</p>}
+      {working && mode === "answer" && <p role="status" className="font-medium">{working}</p>}
 
       {!working && mode === "answer" && (
         <div className="flex flex-col gap-3">
           {suggestedAt && !passed && (
             <Button look="main" onClick={() => sayYes(null)}>Yes, by {dayAndTime(suggestedAt)}</Button>
           )}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[auto_1fr] gap-3">
             <Button onClick={() => setMode("cannot")}>I can&apos;t</Button>
             <Button look={suggestedAt && !passed ? "second" : "main"} className="px-3!" onClick={() => setMode("time")}>
               {suggestedAt && !passed ? "Change the time" : "Yes, pick a time"}
@@ -99,7 +99,7 @@ export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: numbe
             onPick={sayYes}
             onCancel={() => setMode("answer")}
           />
-          {working && <p role="status" className="font-semibold">{working}</p>}
+          {working && <p role="status" className="font-medium">{working}</p>}
         </>
       )}
 

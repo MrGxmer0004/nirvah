@@ -8,7 +8,7 @@ import { forgetSent, useAskCodeOf } from "@/lib/askerMemory";
 import { askerText, type AskerText } from "@/lib/askerText";
 import { dayAndTime } from "@/lib/indiaTime";
 import type { StatusView } from "@/lib/store";
-import { Button, Card, Problem, buttonStyles } from "./ui";
+import { Accented, Button, Card, Problem, buttonStyles, quoteStyle, titleStyle } from "./ui";
 
 /** What the asker sees at /s/[statusCode]. */
 export function StatusCard({ statusCode, view }: { statusCode: string; view: StatusView }) {
@@ -36,8 +36,8 @@ export function StatusCard({ statusCode, view }: { statusCode: string; view: Sta
 
   return (
     <Card className="flex flex-col gap-5">
-      <h1 role="status" className="text-3xl leading-tight font-bold break-words">{line}</h1>
-      {replyText && <p className="text-xl break-words whitespace-pre-wrap">{replyText}</p>}
+      <h1 role="status" className={titleStyle}><Accented text={line} accent={status === "promised" && promisedAt ? dayAndTime(promisedAt) : ""} /></h1>
+      {replyText && <p className={`${quoteStyle} whitespace-pre-wrap`}>{replyText}</p>}
       {status === "done" && replyText && canSpeak(language) && <PlayReply statusCode={statusCode} words={words} />}
       {status === "done" && askCode && (
         <a className={buttonStyles.second} href={`/ask/${askCode}`} onClick={() => forgetSent(askCode)}>

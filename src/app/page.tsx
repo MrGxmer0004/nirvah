@@ -7,7 +7,7 @@ import { ShareLink } from "@/components/ShareLink";
 import { SuggestedTime, type Suggestion } from "@/components/SuggestedTime";
 import { CheckScreen } from "@/components/CheckScreen";
 import { TaskScreen } from "@/components/TaskScreen";
-import { Button, Problem } from "@/components/ui";
+import { Accented, Button, Label, Problem, titleStyle } from "@/components/ui";
 import { post } from "@/lib/api";
 import { APP_NAME } from "@/lib/config";
 import { dayAndTime, fromIndia, inDays } from "@/lib/indiaTime";
@@ -73,18 +73,18 @@ export default function Home() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-6">
+    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6">
       <header className="flex min-h-12 items-center justify-between">
-        <p className="text-xl font-bold text-accent">{APP_NAME}</p>
-        {task && <Button look="quiet" onClick={() => openTask("")}>All tasks</Button>}
+        <p className="font-serif text-3xl tracking-tight">{APP_NAME}</p>
+        {task && <Button look="quiet" className="-mr-5" onClick={() => openTask("")}>All tasks</Button>}
       </header>
       <main className="flex flex-col gap-8">
         {!task && (
           <>
-            {waiting && <h1 className="text-3xl leading-tight font-bold break-words">{waiting}</h1>}
+            {waiting && <h1 className={titleStyle}><Accented text={waiting} accent="waiting on you" /></h1>}
             {newAsks.length > 0 && (
               <section className="flex flex-col gap-3">
-                <h2 className="text-xl font-bold">New asks</h2>
+                <Label>New asks</Label>
                 {newAsks.map((ask) => <NewAskCard key={ask.id} ask={ask} now={now} onAnswered={replace} />)}
               </section>
             )}
@@ -141,17 +141,17 @@ export default function Home() {
 function TaskList({ title, tasks }: { title: string; tasks: SavedTask[] }) {
   if (tasks.length === 0) return null;
   return (
-    <section>
-      <h2 className="mb-3 text-xl font-bold">{title}</h2>
+    <section className="flex flex-col gap-3">
+      <Label>{title}</Label>
       <ul className="flex flex-col gap-3">
         {tasks.map((task) => (
           <li key={task.id}>
             <button
               type="button"
               onClick={() => openTask(task.id)}
-              className="min-h-12 w-full rounded-2xl border border-line bg-card px-4 py-3 text-left"
+              className="min-h-12 w-full rounded-box border border-line bg-card px-4 py-3 text-left"
             >
-              <span className="block font-semibold break-words">
+              <span className="block font-medium break-words">
                 {task.understood.askedBy?.name}: {task.understood.summary}
               </span>
               {task.promisedAt && !task.closedAt && <span className="block">By {dayAndTime(task.promisedAt)}</span>}

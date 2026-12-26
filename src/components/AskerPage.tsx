@@ -6,9 +6,9 @@ import { Problem } from "./ui";
 /** The frame around the two pages that people without the app see. */
 export function AskerPage({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-6">
+    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6">
       <header className="flex min-h-12 items-center">
-        <p className="text-xl font-bold text-accent">{APP_NAME}</p>
+        <p className="font-serif text-3xl tracking-tight">{APP_NAME}</p>
       </header>
       <main>
         <Suspense fallback={<p role="status">Opening…</p>}>{children}</Suspense>

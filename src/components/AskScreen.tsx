@@ -4,7 +4,7 @@ import { useState } from "react";
 import { post, problemText } from "@/lib/api";
 import type { Understood } from "@/lib/types";
 import { HoldToSpeak } from "./HoldToSpeak";
-import { Button, Problem, fieldStyle } from "./ui";
+import { Button, Problem, fieldStyle, titleStyle } from "./ui";
 
 const MAX_LENGTH = 1000;
 const OWN_WISH = /\b(mere liye|mujhe .*chahiye|for me|i want|i need)\b|मेरे लिए|मुझे .*चाहिए/i;
@@ -52,8 +52,8 @@ export function AskScreen({
         submit();
       }}
     >
-      <label htmlFor="recap" className="text-3xl leading-tight font-bold">
-        Did someone ask you for something?
+      <label htmlFor="recap" className={titleStyle}>
+        Did someone <em className="whitespace-nowrap text-accent">ask you</em> for something?
       </label>
       <textarea
         id="recap"
@@ -77,7 +77,7 @@ export function AskScreen({
       />
       {problem && <Problem>{problem}</Problem>}
       {nothing && (
-        <p role="status" className="rounded-2xl bg-good-soft px-4 py-3 text-good">
+        <p role="status" className="rounded-box bg-good-soft px-4 py-3 text-good">
           {nothing}
         </p>
       )}
