@@ -1,135 +1,209 @@
-import { SarvamError, chatJson, withOneRetry } from "./sarvam";
-import type { DraftStep, Relation, Understood } from "./types";
-import { UNDERSTAND_SYSTEM_PROMPT, UNDERSTOOD_SCHEMA } from "./understandPrompt";
+// Reads SARVAM_API_KEY, so only server routes and test scripts may import this.
+import type { Asker, DraftStep, Relation, Understood } from "./types";
+import { UNDERSTAND_SCHEMA, UNDERSTAND_SYSTEM_PROMPT } from "./understandPrompt";
 
-const RELATIONS: Relation[] = ["parent", "family", "friend", "other"];
+const URL = "https://api.sarvam.ai/v2/chat/completions";
+const TIMEOUT_MS = 30_000;
+const RATE_LIMIT_WAIT_MS = 60_000;
 const MAX_STEPS = 3;
-const SHOP_WORDS = /shop|store|medical|chemist|pharmacy|clinic|hospital|office|bank|tailor|bakery|laundry|service|centre|center|mechanic/i;
+const RELATIONS: Relation[] = ["parent", "family", "friend", "other"];
 
-// Section 22.7 fixes these, so code decides them and not the model.
-const PARENT_WORDS = /^(mummy|mumma|mum|mom|mama|maa|ma|amma|mother|papa|dad|daddy|baba|appa|father|मम्मी|माँ|मां|पापा)$/i;
-const FAMILY_WORDS = /\b(didi|di|bhaiya|bhai|behen|sister|brother|dada|dadi|nana|nani|grandma|grandpa|cousin|chacha|chachi|mausi|mausa|bua|fufa|mama ji|mami|tau|tai|uncle|aunty|aunt)$|(दीदी|भैया|भाई|दादी|दादा|नानी|नाना|चाचा|चाची|मौसी|बुआ)$/i;
+export type UnderstandErrorCode =
+  | "key" | "credits" | "rate_limit" | "bad_request" | "timeout" | "network" | "server" | "bad_answer";
 
-// Places cannot answer a message.
-const PLACE_WORDS = /^(the )?(main )?(gate|hostel|home|ghar|class|college|school|station|room|mess|market)$/i;
-
-const NO_REQUEST: Understood = {
-  hasRequest: false,
-  askedBy: null,
-  summary: "",
-  dueSpoken: null,
-  blocker: null,
-  steps: [],
-};
-
-function unreadable(): SarvamError {
-  return new SarvamError("Nirvah could not work that out.", true);
-}
-
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-const NOT_ROMAN = /[^\u0000-\u024f\u2000-\u206f]/;
-const PARENT_SAID = /\b(mummy|mumma|mum|mom|mama|maa|ma|amma|mother|papa|dad|daddy|baba|appa|father)\b|मम्मी|मम्मा|माँ|मां|अम्मा|पापा|बाबा|डैड/i;
-
-const DEVANAGARI: Record<string, string> = {
-  क: "k", ख: "k", ग: "g", घ: "g", च: "c", छ: "c", ज: "j", झ: "j", ट: "t", ठ: "t", ड: "d", ढ: "d", ण: "n",
-  त: "t", थ: "t", द: "d", ध: "d", न: "n", प: "p", फ: "p", ब: "b", भ: "b", म: "m", य: "y", र: "r", ल: "l",
-  व: "v", श: "s", ष: "s", स: "s",
-};
-
-/** The consonants of a word, so that "Rohan" and "रोहन" both become "rn". */
-function skeleton(word: string): string {
-  const roman = [...word.normalize("NFD").toLowerCase()].map((letter) => DEVANAGARI[letter] ?? letter).join("");
-  return roman
-    .replace(/ph|f/g, "p").replace(/w/g, "v").replace(/z/g, "j").replace(/q/g, "k").replace(/x/g, "ks")
-    .replace(/[^bcdgjklmnprstvy]/g, "")
-    .replace(/(.)\1+/g, "$1")
-    .replace(/(?<=.)y$/, "");
-}
-
-/** Was this name said? Compares by sound when the recap is partly in Devanagari. */
-function wasSpoken(name: string, transcript: string): boolean {
-  if (PARENT_WORDS.test(name)) return PARENT_SAID.test(transcript);
-  const words = name.toLowerCase().split(/\s+/).filter((word) => word.length > 1);
-  if (words.some((word) => transcript.toLowerCase().includes(word))) return true;
-  if (!NOT_ROMAN.test(transcript)) return false;
-  const spoken = new Set(transcript.split(/[\s,.;:!?।"']+/).map(skeleton));
-  return words.some((word) => spoken.has(skeleton(word)));
-}
-
-function checkRelation(name: string, fromModel: unknown): Relation {
-  if (PARENT_WORDS.test(name)) return "parent";
-  if (FAMILY_WORDS.test(name)) return "family";
-  return RELATIONS.find((known) => known === fromModel) ?? "other";
-}
-
-function checkSteps(value: unknown, transcript: string, asker: string, hasBlocker: boolean): DraftStep[] {
-  if (!Array.isArray(value)) throw unreadable();
-  const byRecipient = new Map<string, DraftStep>();
-
-  for (const raw of value as Record<string, unknown>[]) {
-    const to = text(raw?.to).replace(/^(medical|medical store|chemist|pharmacy)$/i, "Medical shop");
-    const message = text(raw?.text);
-    if (!to || !message) continue;
-    // The person who asked hears back at the end, not as a request.
-    if (to.toLowerCase() === asker.toLowerCase()) continue;
-    if (PLACE_WORDS.test(to)) continue;
-    // A person nobody mentioned was made up by the model.
-    if (!SHOP_WORDS.test(to) && !wasSpoken(to, transcript)) continue;
-
-    const purpose = raw.purpose === "clear_blocker" && hasBlocker ? "clear_blocker" : "main";
-    const key = to.toLowerCase();
-    const earlier = byRecipient.get(key);
-    // One message per person. The one that clears the blocker is the useful one.
-    if (!earlier || (earlier.purpose === "main" && purpose === "clear_blocker")) {
-      byRecipient.set(key, { purpose, to, text: message });
-    }
+/** `message` is safe to show to a person. `detail` is for the developer. */
+export class UnderstandError extends Error {
+  constructor(public code: UnderstandErrorCode, message: string, public detail = "") {
+    super(message);
+    this.name = "UnderstandError";
   }
-
-  const steps = [...byRecipient.values()];
-  // When one person is all it takes to get past the blocker, that is the purpose.
-  if (hasBlocker && steps.length === 1 && !SHOP_WORDS.test(steps[0].to)) steps[0].purpose = "clear_blocker";
-
-  return steps
-    .sort((a, b) => Number(a.purpose === "clear_blocker") - Number(b.purpose === "clear_blocker"))
-    .slice(0, MAX_STEPS);
 }
 
-function checkUnderstood(value: unknown, transcript: string): Understood {
-  if (typeof value !== "object" || value === null) throw unreadable();
-  const raw = value as Record<string, unknown>;
-  if (typeof raw.hasRequest !== "boolean") throw unreadable();
-  if (!raw.hasRequest) return NO_REQUEST;
+// Set once if the API refuses json_schema. Later calls go straight to the fallback.
+let useToolFallback = false;
 
-  const asker = raw.askedBy as Record<string, unknown> | null;
-  const name = text(asker?.name);
-  const summary = text(raw.summary);
-  // No asker, no task. The model said there is a request, so let it try again.
-  if (!name || !summary) throw unreadable();
-  if (!wasSpoken(name, transcript)) {
-    throw new SarvamError("Nirvah could not tell who asked. Add their name.", true);
-  }
+type Message = { role: "system" | "user" | "assistant"; content: string };
 
-  const blocker = text(raw.blocker) || null;
-  const due = text(raw.dueSpoken).replace(/से पहले$/, "se pehle").replace(/को$/, "ko").replace(/तक$/, "tak");
-  // Speech arrives partly in Devanagari, and the model may answer in Roman letters.
-  const dueWasSpoken = NOT_ROMAN.test(transcript) || transcript.toLowerCase().includes(due.toLowerCase());
-
-  return {
-    hasRequest: true,
-    askedBy: { name, relation: checkRelation(name, asker?.relation) },
-    summary,
-    dueSpoken: due && dueWasSpoken ? due : null,
-    blocker,
-    steps: checkSteps(raw.steps, transcript, name, blocker !== null),
-  };
-}
-
+/** Never makes more than two calls to Sarvam: the first one and one retry. */
 export async function understandRecap(transcript: string): Promise<Understood> {
-  return withOneRetry(async () => {
-    const answer = await chatJson(UNDERSTAND_SYSTEM_PROMPT, transcript, "understood", UNDERSTOOD_SCHEMA);
-    return checkUnderstood(answer, transcript);
-  });
+  const recap = transcript.trim();
+  if (!recap) throw new UnderstandError("bad_request", "Please say or type what you were asked to do.");
+  const key = process.env.SARVAM_API_KEY;
+  if (!key) {
+    throw new UnderstandError("key", "The Sarvam key is missing. Check .env.local and restart.");
+  }
+
+  const messages: Message[] = [
+    { role: "system", content: UNDERSTAND_SYSTEM_PROMPT },
+    { role: "user", content: `Recap:\n${recap}` },
+  ];
+
+  for (let attempt = 1; ; attempt++) {
+    const lastTry = attempt === 2;
+    const viaTool = useToolFallback;
+    let raw: string;
+    try {
+      raw = await callSarvam(key, messages, viaTool);
+    } catch (e) {
+      const err = e as UnderstandError;
+      if (lastTry) throw err;
+      if (err.code === "bad_request" && !viaTool && /response_format|json_schema|schema|strict/i.test(err.detail)) {
+        console.warn("[understand] Sarvam refused json_schema, using the forced tool instead:", err.detail);
+        useToolFallback = true;
+        continue;
+      }
+      if (err.code === "rate_limit") {
+        await new Promise((done) => setTimeout(done, RATE_LIMIT_WAIT_MS));
+        continue;
+      }
+      if (err.code === "bad_answer" || err.code === "server" || err.code === "network") continue;
+      throw err; // key, credits, timeout and other 400s: trying again won't help
+    }
+
+    const { value, problems } = check(raw, recap);
+    if (value && (problems.length === 0 || lastTry)) return value;
+    if (lastTry) {
+      throw new UnderstandError("bad_answer", "That didn't work. Try again.", problems.join(" "));
+    }
+    messages.push(
+      { role: "assistant", content: raw },
+      { role: "user", content: `Fix these problems and return the full JSON again: ${problems.join(" ")}` },
+    );
+  }
+}
+
+async function callSarvam(key: string, messages: Message[], viaTool: boolean): Promise<string> {
+  const format = viaTool
+    ? {
+        tools: [{
+          type: "function",
+          function: { name: "understood", description: "Return the understood recap.", parameters: UNDERSTAND_SCHEMA },
+        }],
+        tool_choice: { type: "function", function: { name: "understood" } },
+      }
+    : {
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: "understood", strict: true, schema: UNDERSTAND_SCHEMA },
+        },
+      };
+
+  let status: number;
+  let body: string;
+  try {
+    const res = await fetch(URL, {
+      method: "POST",
+      headers: { "api-subscription-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "sarvam-105b",
+        messages,
+        max_tokens: 3000,
+        reasoning_effort: "low",
+        ...format,
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    status = res.status;
+    body = await res.text();
+  } catch (e) {
+    if ((e as Error).name === "TimeoutError") {
+      throw new UnderstandError("timeout", "Sarvam took too long to answer. Try again.");
+    }
+    throw new UnderstandError("network", "Couldn't reach Sarvam. Check the internet and try again.", String(e));
+  }
+
+  const detail = `HTTP ${status}: ${body.slice(0, 500)}`;
+  if (status === 401 || status === 403) {
+    throw new UnderstandError("key", "The Sarvam key is missing or wrong. Check .env.local and restart.", detail);
+  }
+  if (status === 402) throw new UnderstandError("credits", "The Sarvam account is out of credits. Tell the team lead.", detail);
+  if (status === 429) throw new UnderstandError("rate_limit", "Too many requests right now. Wait a minute and try again.", detail);
+  if (status >= 500) throw new UnderstandError("server", "Sarvam had a problem. Try again.", detail);
+  if (status !== 200) throw new UnderstandError("bad_request", "That didn't work. Try again.", detail);
+
+  let choice: any;
+  try {
+    choice = JSON.parse(body).choices?.[0];
+  } catch {
+    throw new UnderstandError("bad_answer", "That didn't work. Try again.", "The response was not JSON.");
+  }
+  const content = viaTool
+    ? choice?.message?.tool_calls?.[0]?.function?.arguments ?? choice?.message?.content
+    : choice?.message?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    throw new UnderstandError("bad_answer", "That didn't work. Try again.", `Empty answer, finish_reason: ${choice?.finish_reason}`);
+  }
+  return content;
+}
+
+const noTask = (): Understood => ({
+  hasRequest: false, askedBy: null, summary: "", dueSpoken: null, blocker: null, steps: [],
+});
+
+/**
+ * Checks the answer against the Understood type and section 22.7.
+ * No value: unusable. A value with problems: worth one retry, then usable as it is.
+ */
+function check(raw: string, recap: string): { value: Understood | null; problems: string[] } {
+  const bad = (problem: string) => ({ value: null, problems: [problem] });
+
+  let a: any;
+  try {
+    a = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+  } catch {
+    return bad("The answer was not valid JSON.");
+  }
+  if (!a || typeof a !== "object" || typeof a.hasRequest !== "boolean") return bad("hasRequest must be true or false.");
+  if (!a.hasRequest) return { value: noTask(), problems: [] };
+
+  // No asker, no task.
+  const name = text(a.askedBy?.name);
+  if (!name) {
+    return { value: noTask(), problems: ["hasRequest is true but askedBy has no name. Name who asked, or set hasRequest to false."] };
+  }
+  if (!RELATIONS.includes(a.askedBy.relation)) return bad("relation must be parent, family, friend or other.");
+  const askedBy: Asker = { name, relation: a.askedBy.relation };
+
+  const summary = text(a.summary);
+  if (!summary) return bad("summary must not be empty when hasRequest is true.");
+  if (!Array.isArray(a.steps)) return bad("steps must be a list.");
+
+  const steps: DraftStep[] = [];
+  for (const s of a.steps.slice(0, MAX_STEPS)) {
+    const to = text(s?.to);
+    const message = text(s?.text);
+    if (!to || !message || (s.purpose !== "main" && s.purpose !== "clear_blocker")) {
+      return bad('Every step needs a purpose ("main" or "clear_blocker"), to and text.');
+    }
+    steps.push({ purpose: s.purpose, to, text: message });
+  }
+
+  const problems: string[] = [];
+  let dueSpoken = text(a.dueSpoken);
+  if (dueSpoken && !` ${plain(recap)} `.includes(` ${plain(dueSpoken)} `)) {
+    problems.push("dueSpoken must copy the date words exactly as they appear in the recap, or be null.");
+    dueSpoken = null; // a missing date is safer than one nobody said
+  }
+  if (steps.some((s) => showsUserGender(s.text))) {
+    problems.push('A message shows the user\'s gender. Reword it without forms such as "karunga" or "karungi".');
+  }
+
+  return { value: { hasRequest: true, askedBy, summary, dueSpoken, blocker: text(a.blocker), steps }, problems };
+}
+
+/** Trimmed text, or null for anything empty or the word "null". */
+function text(v: unknown): string | null {
+  const t = typeof v === "string" ? v.trim() : "";
+  return t && t.toLowerCase() !== "null" ? t : null;
+}
+
+/** Lower case, with punctuation as spaces. \p{M} keeps Hindi vowel signs. */
+function plain(s: string): string {
+  return s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+}
+
+/** First-person verbs only: "karunga", "aa raha hoon", "sakti hoon", "करूंगी". */
+function showsUserGender(s: string): boolean {
+  return /\b\w+(?:oo|u)ng[ai]\b|\b(?:rah|sakt|chaht|kart)[ai] h(?:oon|un|u)\b/i.test(s)
+    || /[ूुऊउ][ंँ]ग[ाी]|(?:रह|सकत|चाहत|करत)[ाी] ह[ूु][ंँ]/u.test(s);
 }
