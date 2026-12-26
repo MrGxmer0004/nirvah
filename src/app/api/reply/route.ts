@@ -1,7 +1,7 @@
 import { badRequest, sarvamFailed } from "@/lib/http";
 import { buildReply } from "@/lib/reply";
 import { speak } from "@/lib/speak";
-import type { ReplyInput } from "@/lib/types";
+import type { Reply, ReplyInput } from "@/lib/types";
 
 const RELATIONS = ["parent", "family", "friend", "other"];
 const LANGUAGES = ["hi-IN", "en-IN"];
@@ -26,16 +26,16 @@ export async function POST(request: Request) {
     return badRequest("Nothing is confirmed yet, so there is nothing to tell.");
   }
 
-  let text: string;
+  let reply: Reply;
   try {
-    text = await buildReply(body);
+    reply = await buildReply(body);
   } catch (error) {
     return sarvamFailed(error);
   }
   // The words are useful without the voice, so a failed voice is not a failed reply.
-  const audioBase64 = await speak(text, body.language).catch((error) => {
+  const audioBase64 = await speak(reply.spoken, body.language).catch((error) => {
     console.error("Voice failed.", error);
     return null;
   });
-  return Response.json({ text, audioBase64 });
+  return Response.json({ text: reply.text, audioBase64 });
 }

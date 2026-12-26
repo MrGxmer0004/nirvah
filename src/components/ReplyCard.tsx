@@ -16,17 +16,21 @@ export function ReplyCard({
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
+  // The words still work when this browser can't play the audio.
+  const [broken, setBroken] = useState(false);
 
   function toggle() {
     if (!audio.current) return;
     if (playing) audio.current.pause();
-    else audio.current.play().catch(() => setPlaying(false));
+    else audio.current.play().catch(() => setPlaying(false)); // a file that can't play reaches onError
   }
 
   return (
-    <Card className="flex flex-col gap-5">
-      <p className="text-2xl leading-snug font-semibold" lang="hi-Latn">{text}</p>
-      {audioBase64 ? (
+    <Card aria-label={`Reply for ${name}`} className="flex flex-col gap-5">
+      <p className="text-3xl leading-snug font-semibold break-words" lang={/\p{Script=Devanagari}/u.test(text) ? "hi" : undefined}>
+        {text}
+      </p>
+      {audioBase64 && !broken ? (
         <>
           <audio
             ref={audio}
@@ -34,6 +38,7 @@ export function ReplyCard({
             onPlay={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
             onEnded={() => setPlaying(false)}
+            onError={() => setBroken(true)}
           />
           <Button look="main" className="min-h-16 text-xl" onClick={toggle}>
             <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
@@ -41,7 +46,7 @@ export function ReplyCard({
           </Button>
         </>
       ) : (
-        <p className="rounded-2xl bg-accent-soft px-4 py-3">Read this out to {name}</p>
+        <p role="status" className="rounded-2xl bg-accent-soft px-4 py-3">Read this out to {name}</p>
       )}
       <Button className="w-full" onClick={onTold}>Told them</Button>
     </Card>

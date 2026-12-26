@@ -23,3 +23,8 @@ export interface ReplyInput {
   confirmedFacts: string[];   // see 22.8 for the exact format
   language: LanguageCode;
 }
+
+export interface Reply {
+  text: string;      // to show, save and send: Roman letters, also for Hindi
+  spoken: string;    // to speak: Devanagari for Hindi, the same as text for English
+}

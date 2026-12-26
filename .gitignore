@@ -46,3 +46,5 @@ team-notes/
 
 .env*
 !.env.example
+
+voice-test/*.mp3
