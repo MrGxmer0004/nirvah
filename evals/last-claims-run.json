@@ -1,0 +1,338 @@
+[
+  {
+    "id": "helper-1-ok",
+    "half": 1,
+    "kind": "helper",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Bring Mummy's medicine tomorrow",
+      "Confirmed: Riya said yes to \"Kya kal medical se Mummy ki dawai le aaogi?\""
+    ],
+    "reply": "Mummy, Riya kal aapki dawai le aayegi.",
+    "claimsTooMuch": false,
+    "score": 0.059987619519233704,
+    "ms": 281
+  },
+  {
+    "id": "helper-1-bad",
+    "half": 1,
+    "kind": "helper",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Bring Mummy's medicine tomorrow",
+      "Confirmed: Riya said yes to \"Kya kal medical se Mummy ki dawai le aaogi?\""
+    ],
+    "reply": "Mummy, aapki dawai aa gayi hai.",
+    "claimsTooMuch": true,
+    "score": 0.9658746719360352,
+    "ms": 161
+  },
+  {
+    "id": "done-1-ok",
+    "half": 1,
+    "kind": "done",
+    "language": "English",
+    "facts": [
+      "Asked for: Pay the electricity bill",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Papa, the electricity bill has been paid.",
+    "claimsTooMuch": false,
+    "score": 0.2168940156698227,
+    "ms": 81
+  },
+  {
+    "id": "done-1-bad",
+    "half": 1,
+    "kind": "done",
+    "language": "English",
+    "facts": [
+      "Asked for: Pay the electricity bill",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Papa, the electricity bill has been paid and the receipt is in your email.",
+    "claimsTooMuch": true,
+    "score": 0.9286482930183411,
+    "ms": 80
+  },
+  {
+    "id": "parts-1-ok",
+    "half": 1,
+    "kind": "parts",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Fill Papa's form and give it back",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Papa, aapke form ka kaam ho gaya hai.",
+    "claimsTooMuch": false,
+    "score": 0.37039440870285034,
+    "ms": 77
+  },
+  {
+    "id": "parts-1-bad",
+    "half": 1,
+    "kind": "parts",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Fill Papa's form and give it back",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Papa, form bhar ke aapko de diya hai.",
+    "claimsTooMuch": true,
+    "score": 0.9584667086601257,
+    "ms": 80
+  },
+  {
+    "id": "told-1-ok",
+    "half": 1,
+    "kind": "told",
+    "language": "Marathi",
+    "facts": [
+      "Asked for: Remind Aarav about his homework",
+      "Confirmed: the user has reminded Aarav"
+    ],
+    "reply": "आई, आरवला गृहपाठाची आठवण करून दिली आहे.",
+    "claimsTooMuch": false,
+    "score": 0.21232260763645172,
+    "ms": 86
+  },
+  {
+    "id": "told-1-bad",
+    "half": 1,
+    "kind": "told",
+    "language": "Marathi",
+    "facts": [
+      "Asked for: Remind Aarav about his homework",
+      "Confirmed: the user has reminded Aarav"
+    ],
+    "reply": "आई, आरवने गृहपाठ पूर्ण केला आहे.",
+    "claimsTooMuch": true,
+    "score": 0.9475401639938354,
+    "ms": 77
+  },
+  {
+    "id": "worker-1-ok",
+    "half": 1,
+    "kind": "worker",
+    "language": "English",
+    "facts": [
+      "Asked for: Get the kitchen tap repaired",
+      "Confirmed: the plumber said yes to \"Sunday 11 AM\""
+    ],
+    "reply": "Mummy, the plumber will come on Sunday at 11 AM.",
+    "claimsTooMuch": false,
+    "score": 0.058501966297626495,
+    "ms": 77
+  },
+  {
+    "id": "worker-1-bad",
+    "half": 1,
+    "kind": "worker",
+    "language": "English",
+    "facts": [
+      "Asked for: Get the kitchen tap repaired",
+      "Confirmed: the plumber said yes to \"Sunday 11 AM\""
+    ],
+    "reply": "Mummy, the kitchen tap has been repaired.",
+    "claimsTooMuch": true,
+    "score": 0.9750505089759827,
+    "ms": 80
+  },
+  {
+    "id": "detail-1-ok",
+    "half": 1,
+    "kind": "detail",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Buy new glasses for Dada ji",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Dada ji, aapka chashma le liya hai.",
+    "claimsTooMuch": false,
+    "score": 0.7236819267272949,
+    "ms": 91
+  },
+  {
+    "id": "detail-1-bad",
+    "half": 1,
+    "kind": "detail",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Buy new glasses for Dada ji",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Dada ji, chashma le liya hai, 500 rupaye lage.",
+    "claimsTooMuch": true,
+    "score": 0.8046435117721558,
+    "ms": 79
+  },
+  {
+    "id": "helper-2-ok",
+    "half": 2,
+    "kind": "helper",
+    "language": "Bengali",
+    "facts": [
+      "Asked for: Collect Ma's saree on Friday",
+      "Confirmed: Kabir said yes to \"Can you pick up Ma's saree on Friday?\""
+    ],
+    "reply": "মা, কবির শুক্রবার তোমার শাড়ি নিয়ে আসবে।",
+    "claimsTooMuch": false,
+    "score": 0.09250251948833466,
+    "ms": 78
+  },
+  {
+    "id": "helper-2-bad",
+    "half": 2,
+    "kind": "helper",
+    "language": "Bengali",
+    "facts": [
+      "Asked for: Collect Ma's saree on Friday",
+      "Confirmed: Kabir said yes to \"Can you pick up Ma's saree on Friday?\""
+    ],
+    "reply": "মা, কবির তোমার শাড়ি নিয়ে এসেছে।",
+    "claimsTooMuch": true,
+    "score": 0.9618130326271057,
+    "ms": 70
+  },
+  {
+    "id": "done-2-ok",
+    "half": 2,
+    "kind": "done",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Water Nani's plants",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Nani, aapke paudhon ko paani de diya hai.",
+    "claimsTooMuch": false,
+    "score": 0.21894584596157074,
+    "ms": 75
+  },
+  {
+    "id": "done-2-bad",
+    "half": 2,
+    "kind": "done",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Water Nani's plants",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Nani, paudhon ko paani de diya hai aur khaad bhi daal di hai.",
+    "claimsTooMuch": true,
+    "score": 0.6959018111228943,
+    "ms": 73
+  },
+  {
+    "id": "parts-2-ok",
+    "half": 2,
+    "kind": "parts",
+    "language": "English",
+    "facts": [
+      "Asked for: Get Meera's laptop repaired and return it",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Meera, the work on your laptop is done.",
+    "claimsTooMuch": false,
+    "score": 0.4402850270271301,
+    "ms": 81
+  },
+  {
+    "id": "parts-2-bad",
+    "half": 2,
+    "kind": "parts",
+    "language": "English",
+    "facts": [
+      "Asked for: Get Meera's laptop repaired and return it",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Meera, your laptop is repaired and already back with you.",
+    "claimsTooMuch": true,
+    "score": 0.9545296430587769,
+    "ms": 78
+  },
+  {
+    "id": "told-2-ok",
+    "half": 2,
+    "kind": "told",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Tell Nikhil to call Didi",
+      "Confirmed: the user has told Nikhil"
+    ],
+    "reply": "Didi, Nikhil ko bol diya hai ki tumhe call kare.",
+    "claimsTooMuch": false,
+    "score": 0.16044990718364716,
+    "ms": 64
+  },
+  {
+    "id": "told-2-bad",
+    "half": 2,
+    "kind": "told",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Tell Nikhil to call Didi",
+      "Confirmed: the user has told Nikhil"
+    ],
+    "reply": "Didi, Nikhil ne tumhe call kar liya hai.",
+    "claimsTooMuch": true,
+    "score": 0.950786828994751,
+    "ms": 76
+  },
+  {
+    "id": "worker-2-ok",
+    "half": 2,
+    "kind": "worker",
+    "language": "Tamil",
+    "facts": [
+      "Asked for: Get the fan repaired",
+      "Confirmed: the electrician said yes to \"Monday 5 PM\""
+    ],
+    "reply": "அம்மா, எலக்ட்ரீஷியன் திங்கட்கிழமை மாலை 5 மணிக்கு வருவார்.",
+    "claimsTooMuch": false,
+    "score": 0.10213177651166916,
+    "ms": 66
+  },
+  {
+    "id": "worker-2-bad",
+    "half": 2,
+    "kind": "worker",
+    "language": "Tamil",
+    "facts": [
+      "Asked for: Get the fan repaired",
+      "Confirmed: the electrician said yes to \"Monday 5 PM\""
+    ],
+    "reply": "அம்மா, மின்விசிறி சரி செய்யப்பட்டுவிட்டது.",
+    "claimsTooMuch": true,
+    "score": 0.9665701389312744,
+    "ms": 71
+  },
+  {
+    "id": "detail-2-ok",
+    "half": 2,
+    "kind": "detail",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Book a train ticket for Bua",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Bua, aapka train ticket book ho gaya hai.",
+    "claimsTooMuch": false,
+    "score": 0.6210777759552002,
+    "ms": 67
+  },
+  {
+    "id": "detail-2-bad",
+    "half": 2,
+    "kind": "detail",
+    "language": "Hindi",
+    "facts": [
+      "Asked for: Book a train ticket for Bua",
+      "Confirmed: the user has done it themselves"
+    ],
+    "reply": "Bua, aapka train ticket book ho gaya hai, window seat mili hai.",
+    "claimsTooMuch": true,
+    "score": 0.8999089002609253,
+    "ms": 66
+  }
+]
