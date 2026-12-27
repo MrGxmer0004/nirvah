@@ -15,7 +15,7 @@ import { fromIndia, inDays, shortDayAndTime } from "@/lib/indiaTime";
 import { useOwner } from "@/lib/ownerStore";
 import { useAsks } from "@/lib/useAsks";
 import { addTask, changeTask, openTask, removeTask, useOpenTaskId, useTasks } from "@/lib/taskStore";
-import { mustCheckFirst, newTask, taskState, type SavedTask, type TaskState } from "@/lib/tasks";
+import { mustCheckFirst, newTask, taskState, topicOf, type SavedTask, type TaskState } from "@/lib/tasks";
 
 const STATUS: Record<TaskState, string> = {
   needs_approval: "Messages to check",
@@ -181,7 +181,7 @@ function TaskList({ title, tasks }: { title: string; tasks: SavedTask[] }) {
               <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
                 <span className="w-full break-words">
                   <span className={task.closedAt ? "block font-medium" : "block text-xl leading-snug font-bold"}>{task.understood.askedBy?.name}</span>
-                  {task.understood.summary}
+                  {topicOf(task)}
                 </span>
                 {task.promisedAt && !task.closedAt && (
                   <span className="flex gap-2 text-soft [&>svg]:mt-0.5"><ClockIcon />By {shortDayAndTime(task.promisedAt)}</span>

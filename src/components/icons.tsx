@@ -20,6 +20,7 @@ function Icon({ children }: { children: ReactNode }) {
 }
 
 export const MicIcon = () => <Icon><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></Icon>;
+export const CameraIcon = () => <Icon><path d="M3.5 7.5h4L9 5h6l1.5 2.5h4v12h-17z" /><circle cx="12" cy="13" r="3.5" /></Icon>;
 export const StopIcon = () => <Icon><rect x="6" y="6" width="12" height="12" rx="1.5" /></Icon>;
 export const ShareIcon = () => <Icon><path d="M12 15V3.5M7.5 7.5 12 3.5l4.5 4M7 11H5v9.5h14V11h-2" /></Icon>;
 export const CopyIcon = () => <Icon><rect x="8.5" y="8.5" width="12" height="12" rx="1.5" /><path d="M15.5 8.5v-5h-12v12h5" /></Icon>;

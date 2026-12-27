@@ -126,12 +126,16 @@ export function closeTask(task: SavedTask): SavedTask {
   return taskState(task) === "ready_to_tell" ? { ...task, closedAt: new Date().toISOString() } : task;
 }
 
+/** The task in one line. Empty for a sensitive ask, so its words are never repeated outside the task itself. */
+export const topicOf = ({ understood }: Pick<SavedTask, "understood">) => (understood.sensitive ? "" : understood.summary);
+
 /** What the spoken reply may be built from. Only confirmed steps are told as fact. */
 export function confirmedFacts(task: SavedTask): string[] {
+  const askedFor = `Asked for: ${topicOf(task) || "your request"}`;
   // Once it is finished, who had agreed to help would read as a promise again.
-  if (task.doneByUser) return [`Asked for: ${task.understood.summary}`, "Confirmed: the user has done it themselves"];
+  if (task.doneByUser) return [askedFor, "Confirmed: the user has done it themselves"];
   return [
-    `Asked for: ${task.understood.summary}`,
+    askedFor,
     ...task.steps
       .filter((step) => step.state === "confirmed")
       .map((step) => `Confirmed: ${step.to} said yes to "${step.text}"`),

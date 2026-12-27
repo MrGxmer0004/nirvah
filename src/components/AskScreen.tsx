@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { post, problemText } from "@/lib/api";
+import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import type { Understood } from "@/lib/types";
 import { HoldToSpeak } from "./HoldToSpeak";
-import { ArrowRightIcon, Spinner } from "./icons";
+import { ArrowRightIcon, CameraIcon, Spinner } from "./icons";
 import { Button, Problem, fieldStyle, titleStyle } from "./ui";
 
 const MAX_LENGTH = 1000;
+const MAX_NAME = 40;
+const MAX_PHOTO_LENGTH = 900; // leaves room for who asked
 const OWN_WISH = /\b(mere liye|mujhe .*chahiye|for me|i want|i need)\b|मेरे लिए|मुझे .*चाहिए/i;
 
 export function AskScreen({
@@ -24,7 +27,14 @@ export function AskScreen({
 }) {
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState("");
-  const [micProblem, setMicProblem] = useState("");
+  const [inputProblem, setInputProblem] = useState(""); // from the microphone or the photo
+  const [reading, setReading] = useState(false);
+  // Set once a photo has been read. It shows what was asked, but not who asked.
+  const [fromPhoto, setFromPhoto] = useState<{ cut: boolean } | null>(null);
+  const [askedBy, setAskedBy] = useState("");
+  const photo = useRef<HTMLInputElement>(null);
+  const busy = working || reading;
+  const ready = text.trim() !== "" && (!fromPhoto || askedBy.trim() !== "");
   const [nothing, setNothing] = useState("");
 
   const Heading = big ? "h1" : "h2";
@@ -37,11 +47,11 @@ export function AskScreen({
   }, []);
 
   async function submit() {
-    const transcript = text.trim();
-    if (!transcript || working) return;
+    if (!ready || busy) return;
+    const transcript = fromPhoto ? `${askedBy.trim()} asked me: ${text.trim()}` : text.trim();
     setWorking(true);
     setProblem("");
-    setMicProblem("");
+    setInputProblem("");
     setNothing("");
     try {
       const understood = await post<Understood>("/api/understand", { transcript });
@@ -57,6 +67,26 @@ export function AskScreen({
       setProblem(problemText(error));
     } finally {
       setWorking(false);
+    }
+  }
+
+  async function read(chosen: File) {
+    setReading(true);
+    setInputProblem("");
+    setProblem("");
+    setNothing("");
+    try {
+      const form = new FormData();
+      form.append("file", await shrinkPhoto(chosen));
+      const { text: found } = await post<{ text: string }>("/api/read-photo", form);
+      const all = text.trim() ? `${text.trim()}\n${found}` : found;
+      setText(() => all.slice(0, MAX_PHOTO_LENGTH));
+      setFromPhoto({ cut: all.length > MAX_PHOTO_LENGTH });
+    } catch (error) {
+      // These say what to do next, so they need no "Try again" in front.
+      setInputProblem((error instanceof Error && error.message) || problemText(error));
+    } finally {
+      setReading(false);
     }
   }
 
@@ -78,28 +108,50 @@ export function AskScreen({
       </div>
       <textarea
         id="recap"
-        className={`${fieldStyle} min-h-32 resize-none`}
+        className={`${fieldStyle} resize-none ${fromPhoto ? "field-sizing-content max-h-96 min-h-56" : "min-h-32"}`}
         placeholder="Say who asked, what they need, and by when"
         value={text}
-        maxLength={MAX_LENGTH}
-        disabled={working}
+        maxLength={fromPhoto ? MAX_PHOTO_LENGTH : MAX_LENGTH}
+        disabled={busy}
         onChange={(event) => {
           const typed = event.target.value;
           setText(() => typed);
           setNothing("");
         }}
       />
+      {fromPhoto && (
+        <p role="status" className="text-soft">
+          {fromPhoto.cut ? "The photo had more words than fit here. Keep only what they asked for." : "This is what the photo says. Fix anything that is wrong."}
+        </p>
+      )}
       <HoldToSpeak
-        disabled={working}
-        onProblem={setMicProblem}
+        disabled={busy}
+        onProblem={setInputProblem}
         onText={(spoken) => {
           setNothing("");
-          setText((typed) => (typed.trim() ? `${typed.trim()} ${spoken}` : spoken).slice(0, MAX_LENGTH));
+          setText((typed) => (typed.trim() ? `${typed.trim()} ${spoken}` : spoken).slice(0, fromPhoto ? MAX_PHOTO_LENGTH : MAX_LENGTH));
         }}
       />
-      {micProblem && (
+      <input
+        ref={photo}
+        type="file"
+        accept="image/jpeg,image/png"
+        className="hidden"
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(event) => {
+          const chosen = event.target.files?.[0];
+          event.target.value = ""; // so the same photo can be picked again
+          if (chosen) read(chosen);
+        }}
+      />
+      <Button className="w-full" disabled={busy} aria-live="polite" onClick={() => photo.current?.click()}>
+        {reading ? <><Spinner />Reading your photo…</> : <><CameraIcon />{fromPhoto ? "Add another photo" : "Add a photo"}</>}
+      </Button>
+      {reading && <p className="text-center text-soft">This can take half a minute.</p>}
+      {inputProblem && (
         <div className="flex flex-col gap-3">
-          <Problem>{micProblem}</Problem>
+          <Problem>{inputProblem}</Problem>
           <Button onClick={() => document.getElementById("recap")?.focus()}>Type it instead</Button>
         </div>
       )}
@@ -109,7 +161,20 @@ export function AskScreen({
           {nothing}
         </p>
       )}
-      <Button type="submit" look="main" disabled={working || !text.trim()}>
+      {fromPhoto && (
+        <label className="fade-in flex flex-col gap-2">
+          <span className="font-serif text-[1.75rem] leading-tight">Who asked you?</span>
+          <input
+            className={fieldStyle}
+            placeholder="Mummy, Rohan, Class teacher"
+            value={askedBy}
+            maxLength={MAX_NAME}
+            disabled={busy}
+            onChange={(event) => setAskedBy(event.target.value)}
+          />
+        </label>
+      )}
+      <Button type="submit" look="main" disabled={busy || !ready}>
         {working ? <><Spinner />Working it out…</> : <>Continue<ArrowRightIcon /></>}
       </Button>
     </form>

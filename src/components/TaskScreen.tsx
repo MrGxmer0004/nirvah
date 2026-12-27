@@ -5,7 +5,7 @@ import { problemText } from "@/lib/api";
 import { dayAndTime } from "@/lib/indiaTime";
 import { updateAskOf } from "@/lib/useAsks";
 import { changeTask, openTask } from "@/lib/taskStore";
-import { closeTask, markDoneByUser, mustCheckFirst, taskState, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
+import { closeTask, markDoneByUser, mustCheckFirst, taskState, topicOf, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
 import { ArrowLeftIcon, ClockIcon, TickIcon } from "./icons";
 import { EditMessage, MessageCard } from "./MessageCard";
 import { SensitiveAsk } from "./SensitiveAsk";
@@ -71,7 +71,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
         <Card className="flex flex-col gap-3 text-center">
           <BigTick />
           <h1 className={titleStyle}>{task.tellMe === false ? "Done." : `Done. ${name} knows.`}</h1>
-          <p className="break-words text-soft">{task.understood.summary}</p>
+          <p className="break-words text-soft">{topicOf(task)}</p>
         </Card>
       </Screen>
     );
@@ -104,7 +104,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
       <div>
         <h1 className={titleStyle}>{task.steps.length ? TITLES[state] : "Only you can do this one"}</h1>
         <p className="mt-1 break-words text-soft">
-          For {name}{task.understood.sensitive ? "" : `: ${task.understood.summary}`}
+          For {name}{topicOf(task) && `: ${topicOf(task)}`}
         </p>
         {task.promisedAt && <p className="mt-1 flex gap-2 font-medium [&>svg]:mt-0.5"><ClockIcon />By {dayAndTime(task.promisedAt)}</p>}
       </div>

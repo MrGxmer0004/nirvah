@@ -6,11 +6,12 @@ import { GET as askPage } from "../src/app/api/ask-page/[askCode]/route";
 import { POST as answer } from "../src/app/api/asks/[id]/route";
 import { GET as list, POST as send } from "../src/app/api/asks/route";
 import { POST as makeOwner } from "../src/app/api/owner/route";
+import { POST as readPhoto } from "../src/app/api/read-photo/route";
 import { GET as status } from "../src/app/api/status/[statusCode]/route";
 import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
-import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, taskFromAsk, taskState, type SavedTask } from "../src/lib/tasks";
+import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, taskFromAsk, taskState, topicOf, type SavedTask } from "../src/lib/tasks";
 
 // These tests write asks, so they must never reach a real database.
 for (const [name, value] of Object.entries(process.env)) {
@@ -270,6 +271,45 @@ test("a voice says only the saved reply of a done ask, and is made once", async 
   }
 });
 
+test("a photo is read once, and only a JPG or PNG under 4 MB", async () => {
+  const realFetch = globalThis.fetch;
+  const calls: string[] = [];
+  let outcome = "completed";
+  globalThis.fetch = async (url, init) => {
+    const path = String(url).replace("https://api.sarvam.ai", "");
+    calls.push(`${init?.method} ${path}`);
+    if (path.endsWith("/parse")) return Response.json({ job_id: "job-1", status: "pending", run_id: "run-1" });
+    if (path.endsWith("/status")) return Response.json({ job_id: "job-1", status: outcome });
+    return Response.json({
+      documents: [{ pages: [{ page_num: 1, blocks: [
+        { text: "<table><tr><td>Milk</td><td>2 packets</td></tr></table>", reading_order: 2 },
+        { text: "Bring on Monday", reading_order: 1 },
+      ] }] }],
+    });
+  };
+  const send = (file?: File) => {
+    const form = new FormData();
+    if (file) form.append("file", file);
+    return readPhoto(new Request("http://test/", { method: "POST", body: form }));
+  };
+  const photo = (type: string, bytes = 10) => new File([new Uint8Array(bytes)], "photo", { type });
+  process.env.SARVAM_API_KEY = "test";
+  try {
+    for (const bad of [undefined, photo("image/heic"), photo("application/pdf"), photo("image/jpeg", 0), photo("image/png", 4 * 1024 * 1024 + 1)]) {
+      await read(await send(bad), 400);
+    }
+    assert.equal(calls.length, 0);
+    assert.deepEqual(await read(await send(photo("image/png"))), { text: "Bring on Monday\nMilk 2 packets" });
+    assert.deepEqual(calls, ["POST /doc-ai/v1/job/parse", "GET /doc-ai/v1/job/job-1/status", "GET /doc-ai/v1/job/job-1/results"]);
+    outcome = "failed";
+    const { error } = await read(await send(photo("image/jpeg")), 502);
+    assert.equal(error, "Couldn't read this photo. Type it instead.");
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
 test("times are India time, whatever the phone says", () => {
   const saturdayEvening = Date.parse("2026-12-26T19:00:00+05:30");
   assert.equal(dayAndTime(SUNDAY), "Sunday 3 January, 10\u00a0AM");
@@ -295,6 +335,9 @@ test("a task from an ask keeps the asker's language, and is done only when the u
   assert.equal(addUnderstanding(plain, { ...understood, hasRequest: false }), plain);
   const risky = addUnderstanding(plain, { ...understood, summary: "Send the OTP", sensitive: true });
   assert.deepEqual([risky.understood.sensitive, risky.understood.summary, risky.transcript, risky.steps], [true, TEXT, TEXT, []]);
+  // Its words stay inside the task: not in a list, and not in what the reply is made from.
+  assert.equal(topicOf(risky), "");
+  assert.deepEqual(confirmedFacts(markDoneByUser(risky)).filter((fact) => fact.includes(TEXT) || fact.includes("OTP")), []);
   assert.deepEqual([risky, { ...risky, checked: true }, plain].map(mustCheckFirst), [true, false, false]);
   const task = addUnderstanding(plain, understood);
   assert.equal(task.understood.askedBy?.name, "Mummy");
