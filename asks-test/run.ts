@@ -10,6 +10,7 @@ import { POST as readPhoto } from "../src/app/api/read-photo/route";
 import { POST as understand } from "../src/app/api/understand/route";
 import { GET as status } from "../src/app/api/status/[statusCode]/route";
 import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
+import { suggestTime } from "../src/lib/suggestTime";
 import { understandAsk } from "../src/lib/understandAsk";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
@@ -376,6 +377,40 @@ test("a last day stays a last day, and nobody guesses whose thing it is", async 
     assert.deepEqual(await tell("Tanya", "Mera charger de dena", "Return Tanya's charger"), ["Return Tanya's charger", null]);
     assert.deepEqual(await tell("Appa", "என் புத்தகத்தை கொடு", "Return Appa's book"), ["Return Appa's book", null]);
     assert.deepEqual(await tell("Didi", "Dadi ki dawai le aana", "Bring Dadi's medicine"), ["Bring Dadi's medicine", null]);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("a reason for a time never counts days or hours, or says before", async () => {
+  const realFetch = globalThis.fetch;
+  let reason = "";
+  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ slot: 1, reason }) } }] });
+  process.env.SARVAM_API_KEY = "test";
+  const shown = async (said: string) => {
+    reason = said;
+    return (await suggestTime("Do the thing", null, new Date("2026-12-26T15:00:00+05:30"))).reason;
+  };
+  try {
+    // From the real run of 27 December. The first was said for a Thursday, the second after the trip was over.
+    for (const said of [
+      "That gives two full days before Friday.",
+      "That leaves two days before the trip.",
+      "That gives a full day before Wednesday.",
+      "That gives you time before tonight's deadline.",
+      "That gives time before Sunday to buy it.",
+      "That leaves a whole day to spare.",
+      "You get 3 hours for it.",
+      "A couple of days to sort the photos.",
+    ]) assert.equal(await shown(said), "This time fits the task.", said);
+    for (const said of [
+      "A calm morning to fill the form.",
+      "Sunday morning is a good time to fill forms.",
+      "Most tailors are open by then.",
+      "An easy one to finish this evening.",
+      "The task is for Sunday so this works.",
+    ]) assert.equal(await shown(said), said);
   } finally {
     globalThis.fetch = realFetch;
     delete process.env.SARVAM_API_KEY;

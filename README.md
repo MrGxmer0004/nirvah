@@ -51,18 +51,19 @@ Nothing goes out by itself. You approve every message and press send in your own
 
 People can also ask you directly. Share your own link, and they write or say what they need in any of 11 languages, without an app or a login. They see your answer on their own page.
 
-## Four Sarvam models, each with a job
+## Five Sarvam models, each with a job
 
-Nirvah uses no other AI provider. Speech to text, language understanding, translation and text to speech all run on Sarvam.
+Nirvah uses no other AI provider. Speech to text, language understanding, photo reading, translation and text to speech all run on Sarvam.
 
 | Sarvam model | Job in Nirvah | Why it fits | Code |
 |---|---|---|---|
 | **Saaras v4** | Speech to text | Families switch between Hindi and English mid sentence. In `codemix` mode, Saaras writes both as they were spoken, so the request needs no translation. | [`transcribe/route.ts`](src/app/api/transcribe/route.ts) |
 | **Sarvam 105B** | Finds the task, writes the messages and the reply | It answers in a strict JSON schema, so our code can check every field. It also writes natural Hinglish, with "aap" for parents and "tum" for a sibling. | [`understand.ts`](src/lib/understand.ts), [`reply.ts`](src/lib/reply.ts) |
+| **Document AI** | Reads the text in a photo of a notice or a handwritten list | It is made for both printed and handwritten pages, and it reads Indian languages and English. You see the text first, fix anything that is wrong and say who asked. Nothing happens until you have checked it. | [`readPhoto.ts`](src/lib/readPhoto.ts) |
 | **Mayura** | Puts the reply into nine more Indian languages | Its modern colloquial mode reads like everyday speech. Our code checks that every name and number survived, and keeps the English reply if one did not. | [`translate.ts`](src/lib/translate.ts) |
 | **Bulbul v4 Flash** | Speaks the reply | It has a voice for each of the 11 languages. For Hindi, we listened to four voices and picked Simran, which sounded the warmest and most natural. | [`speak.ts`](src/lib/speak.ts) |
 
-**Here is what each one returned in the run above:**
+**Here is what came back in the run above:**
 
 | Step | Real output |
 |---|---|
@@ -134,3 +135,7 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 * Tasks do not sync between devices.
 * The translated replies have not been read by native speakers yet.
 * Photos can be JPG or PNG, one page at a time. Reading one can take half a minute.
+
+### Known issues
+
+* In Bengali, an ask that says "by Sunday" can be shown as "before Sunday" in the task. In our test, the suggested time was still early enough.
