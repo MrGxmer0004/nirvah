@@ -1,5 +1,7 @@
-// Eight made-up cases for buildReply(). Shows each reply next to its facts and saves the MP3s.
-//   npx tsx --env-file=.env.local voice-test/replies.ts
+// Made-up cases for buildReply() on the real model. Shows each reply next to its facts and saves the MP3s.
+//   npx tsx --env-file=.env.local voice-test/replies.ts            all of them
+//   npx tsx --env-file=.env.local voice-test/replies.ts family     only the ones with "family" in the name
+// For the rules alone, without a key: voice-test/reply-check.ts
 import { createHash } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,7 +9,37 @@ import { buildReply } from "../src/lib/reply";
 import { speak } from "../src/lib/speak";
 import type { ReplyInput } from "../src/lib/types";
 
-const CASES: { id: string; input: ReplyInput; mustThrow?: boolean }[] = [
+interface Case { id: string; input: ReplyInput; mustThrow?: boolean; silent?: boolean; mustNotSay?: RegExp }
+
+const ALONE = "Confirmed: the user has done it themselves";
+
+// The names people really type, for a task the user did alone and for one a helper agreed to.
+const FAMILY: Case[] = [["दादी", "family"], ["नानी", "family"], ["Dadi", "family"], ["Nani", "family"], ["Mummy", "parent"]].flatMap(
+  ([name, relation], i) => [ALONE, 'Confirmed: Kabir said yes to "Kya Sunday ko dukaan se chashma le aaoge?"'].map((fact) => ({
+    id: `family-${i + 1}-${fact === ALONE ? "alone" : "helper"}`,
+    silent: i > 0,
+    mustNotSay: /\btum|तुम|jo kaam kaha tha/i, // the last one is the safe sentence
+    input: {
+      askedBy: { name, relation: relation as "family" | "parent" },
+      language: "hi-IN" as const,
+      confirmedFacts: ["Asked for: Collect the glasses from the shop on Sunday", fact],
+    },
+  })),
+);
+
+const CASES: Case[] = [
+  ...FAMILY,
+  ...(["hi-IN", "en-IN"] as const).map((language) => ({
+    // The user only pressed "I've done it", so the reply may not say that Rohan already has the form.
+    id: `form-${language}`,
+    silent: true,
+    mustNotSay: /\b(de|lauta) di|mil ga|wapas|return|given|back|jo kaam kaha tha/i,
+    input: {
+      askedBy: { name: "Rohan", relation: "friend" as const },
+      language,
+      confirmedFacts: ["Asked for: Fill Rohan's form and give it back to him", ALONE],
+    },
+  })),
   {
     id: "1-mummy-medicine",
     input: {
@@ -97,7 +129,7 @@ const CASES: { id: string; input: ReplyInput; mustThrow?: boolean }[] = [
   },
 ];
 
-async function run({ id, input, mustThrow }: (typeof CASES)[number]): Promise<string> {
+async function run({ id, input, mustThrow, silent, mustNotSay }: Case): Promise<string> {
   const facts = [`\n${id} (${input.askedBy.relation}, ${input.language})`, ...input.confirmedFacts.map((fact) => `  ${fact}`)];
   try {
     const { text, spoken } = await buildReply(input);
@@ -105,6 +137,11 @@ async function run({ id, input, mustThrow }: (typeof CASES)[number]): Promise<st
       process.exitCode = 1;
       return [...facts, `  WRONG: should have thrown, but said: ${text}`].join("\n");
     }
+    if (mustNotSay?.test(text + spoken)) {
+      process.exitCode = 1;
+      facts.push("  WRONG: this one may not say that");
+    }
+    if (silent) return [...facts, `  SHOWN:  ${text}`, `  SPOKEN: ${spoken}`].join("\n");
     // The name holds a mark of the text, so only a changed reply is spoken again.
     const mark = createHash("sha1").update(spoken).digest("hex").slice(0, 6);
     const file = `reply-${id}-${mark}.mp3`;
@@ -117,4 +154,5 @@ async function run({ id, input, mustThrow }: (typeof CASES)[number]): Promise<st
   }
 }
 
-void Promise.all(CASES.map(run)).then((results) => console.log(results.join("\n")));
+const [only = ""] = process.argv.slice(2);
+void Promise.all(CASES.filter(({ id }) => id.includes(only)).map(run)).then((results) => console.log(results.join("\n")));
