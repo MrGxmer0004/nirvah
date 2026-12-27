@@ -18,7 +18,8 @@ export function TimePicker({
   now: number;
   working?: boolean;
   onPick: (at: string) => void;
-  onCancel: () => void;
+  /** Without it there is nothing to go back to. */
+  onCancel?: () => void;
 }) {
   const [local, setLocal] = useState(
     start && new Date(start).getTime() > now ? toIndia(start) : `${inDays(1, now)}T18:00`,
@@ -52,8 +53,8 @@ export function TimePicker({
         />
       </label>
       {problem && <Problem>{problem}</Problem>}
-      <div className="grid grid-cols-2 gap-3">
-        <Button onClick={onCancel} disabled={working}>Back</Button>
+      <div className="grid auto-cols-fr grid-flow-col gap-3">
+        {onCancel && <Button onClick={onCancel} disabled={working}>Back</Button>}
         <Button type="submit" look="main" disabled={working}>{working ? "Saving…" : "Save"}</Button>
       </div>
     </form>

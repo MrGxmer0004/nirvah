@@ -76,7 +76,7 @@ export default function Home() {
     setWorking(true);
     const asked = Date.now();
     // Any time can be changed, so a failed suggestion still leaves something to start from.
-    const suggestion = await post<{ at: string; reason: string }>("/api/suggest-time", {
+    const suggestion = await post<{ at: string | null; reason: string }>("/api/suggest-time", {
       summary: understood.summary,
       dueSpoken: understood.dueSpoken,
     }).catch(() => ({ at: fromIndia(`${inDays(1, asked)}T18:00`)!, reason: "Change it if it doesn't suit you." }));

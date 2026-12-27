@@ -13,6 +13,7 @@ import { GET as status } from "../src/app/api/status/[statusCode]/route";
 import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
 import { fullText, shownTopic, splitDate } from "../src/lib/shownTask";
 import { suggestTime } from "../src/lib/suggestTime";
+import { wholeDue } from "../src/lib/understand";
 import { understandAsk } from "../src/lib/understandAsk";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
@@ -453,6 +454,39 @@ test("a reason for a time never counts days or hours, or says before", async () 
     globalThis.fetch = realFetch;
     delete process.env.SARVAM_API_KEY;
   }
+});
+
+test("a clock time the user said is used as it is, without asking Sarvam", async () => {
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ slot: 1, reason: "A calm time for it." }) } }] });
+  };
+  process.env.SARVAM_API_KEY = "test";
+  const now = new Date("2026-12-27T19:00:00+05:30");
+  try {
+    for (const said of ["at 4pm tomorrow", "kal shaam 4 baje"]) {
+      assert.deepEqual(await suggestTime("Remind Tanishq to complete his homework", said, now), { at: "2026-12-28T10:30:00.000Z", reason: "The time you said." });
+    }
+    assert.deepEqual(await suggestTime("Call Riya", "aaj 5 pm", now), { at: null, reason: "That time has passed. Pick a new one." });
+    assert.equal(calls, 0);
+    // A last time leaves a choice, so here Sarvam still picks.
+    assert.equal((await suggestTime("Call Riya", "by 4pm tomorrow", now)).reason, "A calm time for it.");
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("the date words keep the clock time and the small word that were said with them", () => {
+  assert.equal(wholeDue("tomorrow", "Remind tanishq to complete his homework at 4pm tomorrow"), "at 4pm tomorrow");
+  assert.equal(wholeDue("4pm tomorrow", "Send it by 4pm tomorrow"), "by 4pm tomorrow");
+  assert.equal(wholeDue("kal", "Rohan ko kal shaam 4 baje tak notes dene hain"), "kal shaam 4 baje tak");
+  assert.equal(wholeDue("Thursday", "send her the trip photos by Thursday, but"), "by Thursday");
+  assert.equal(wholeDue("Sunday ko", "Sunday ko aa jana, kal nahi"), "Sunday ko");
+  assert.equal(wholeDue("Saturday", "Meet me on Saturday"), "Saturday");
 });
 
 test("a date is shown once, and only taken off the end", () => {

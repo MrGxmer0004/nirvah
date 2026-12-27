@@ -1,6 +1,6 @@
 import { SarvamError, chatJson, type ChatMessage } from "./sarvam";
 import type { Asker, Understood } from "./types";
-import { checkSteps, findProblems, romanEnding, skeleton } from "./understand";
+import { checkSteps, findProblems, romanEnding, skeleton, wholeDue } from "./understand";
 import { UNDERSTOOD_SCHEMA } from "./understandPrompt";
 
 const NO_REQUEST: Understood = {
@@ -146,13 +146,6 @@ function withoutGuessedOwner(summary: string, words: string, writer: string): st
   return summary.replace(new RegExp(`(?<![\\p{L}\\p{M}])${escaped(writer)}['’]s(?= )`, "giu"), "the");
 }
 
-/** "Monday evening" becomes "by Monday evening" if that was said: a last day is not the same as the day itself. */
-function withLimit(due: string, words: string): string {
-  if (!due) return due;
-  const said = words.match(new RegExp(`\\b(?:(?:by|before|until|till)\\s+)?${escaped(due)}(?:\\s+(?:tak|(?:se|ke) (?:pehle|pahle)))?(?![\\p{L}\\p{M}])`, "iu"));
-  return said ? said[0] : due;
-}
-
 function check(value: unknown, words: string, from: Asker, owner: string): Understood {
   const raw = value as Record<string, unknown> | null;
   if (raw?.sensitive === true) return SENSITIVE;
@@ -162,7 +155,7 @@ function check(value: unknown, words: string, from: Asker, owner: string): Under
   if (!summary) throw new SarvamError("Nirvah could not work that out.", true);
 
   const blocker = clean(raw.blocker) || null;
-  const due = withLimit(romanEnding(clean(raw.dueSpoken)), words);
+  const due = wholeDue(romanEnding(clean(raw.dueSpoken)), words);
   const dueWasSaid = NOT_ROMAN.test(words) || words.toLowerCase().includes(due.toLowerCase());
   return {
     hasRequest: true,

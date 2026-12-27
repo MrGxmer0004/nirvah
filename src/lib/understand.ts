@@ -115,6 +115,22 @@ export function romanEnding(due: string): string {
   return NOT_ROMAN.test(roman) ? due : roman;
 }
 
+const CLOCK = "\\d{1,2}(?:[:.]\\d\\d)?\\s?(?:[ap]\\.?m\\b\\.?|baje)";
+const PART = "(?:subah|dopahar|shaam|raat|morning|afternoon|evening|night)";
+
+/**
+ * "Monday" becomes "by 4pm Monday" if that was said. The model sometimes leaves out the clock time or the small word,
+ * and a last time is not the same as the time itself.
+ */
+export function wholeDue(due: string, words: string): string {
+  if (!due) return due;
+  const exact = due.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const said = words.match(new RegExp(
+    `\\b(?:(?:by|before|after|until|till)\\s+)?(?:(?:at\\s+)?${CLOCK}\\s+(?:on\\s+)?)?${exact}`
+    + `(?:,?\\s+(?:${PART}\\s+)?(?:(?:by|before|after|at)\\s+)?${CLOCK})?(?:\\s+(?:tak|(?:se|ke) (?:pehle|pahle|baad)))?(?![\\p{L}\\p{M}])`, "iu"));
+  return said ? said[0] : due;
+}
+
 function checkUnderstood(value: unknown, transcript: string): Understood {
   if (typeof value !== "object" || value === null) throw unreadable();
   const raw = value as Record<string, unknown>;
@@ -131,7 +147,7 @@ function checkUnderstood(value: unknown, transcript: string): Understood {
   }
 
   const blocker = text(raw.blocker) || null;
-  const due = romanEnding(text(raw.dueSpoken));
+  const due = wholeDue(romanEnding(text(raw.dueSpoken)), transcript);
   // Speech arrives partly in Devanagari, and the model may answer in Roman letters.
   const dueWasSpoken = NOT_ROMAN.test(transcript) || transcript.toLowerCase().includes(due.toLowerCase());
 
