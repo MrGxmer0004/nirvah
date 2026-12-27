@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { post, problemText } from "@/lib/api";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
+import { savedNames } from "@/lib/names";
 import { confirmedFacts, replyForPage, type SavedTask } from "@/lib/tasks";
 import { Spinner } from "./icons";
 import { ReplyCard } from "./ReplyCard";
@@ -12,7 +13,8 @@ import { Button, Problem, fieldStyle, quoteStyle, titleStyle } from "./ui";
 interface Reply { text: string; spoken: string; original: string; translated: boolean; audioBase64: string | null }
 
 // Replies made since the page opened. Playing or switching back never calls the API again.
-const made = new Map<string, Reply>();
+// The id is new for each one, so that an old recording is never played or sent.
+const made = new Map<string, Reply & { id: string }>();
 
 const LANGUAGES = Object.keys(LANGUAGE_NAMES) as AskLanguage[];
 
@@ -37,7 +39,10 @@ export function TellScreen({
 
   const onPage = replyForPage(task);
 
-  async function make() {
+  /** Everyone the reply names. In a script other than English letters, only the one who asked is offered. */
+  const people = [asker.name, ...new Set(task.steps.map(({ to }) => to))].filter((name, i) => i === 0 || (name !== asker.name && reply?.text.includes(name)));
+
+  async function make(newName = false) {
     if (working || !asker) return;
     setWorking(true);
     setProblem("");
@@ -46,8 +51,11 @@ export function TellScreen({
         askedBy: asker,
         confirmedFacts: confirmedFacts(task),
         language: task.language,
+        names: savedNames([asker.name, ...task.steps.map(({ to }) => to)]),
       });
-      made.set(key, answer);
+      // Replies in other languages were made with the old name.
+      if (newName) made.clear();
+      made.set(key, { ...answer, id: crypto.randomUUID() });
       onChange({ replyText: answer.text, replySpoken: answer.spoken });
     } catch (error) {
       setProblem(problemText(error));
@@ -84,21 +92,29 @@ export function TellScreen({
           {!reply.translated && (
             <p role="status" className="text-soft">This one stayed in English, because the translation did not pass our check.</p>
           )}
-          <ReplyCard key={key} name={asker.name} text={reply.text} audioBase64={reply.audioBase64} />
+          <ReplyCard
+            key={reply.id}
+            name={asker.name}
+            text={reply.text}
+            audioBase64={reply.audioBase64}
+            people={people}
+            working={working}
+            onNameSaved={() => make(true)}
+          />
           {task.askId && onPage && onPage !== reply.text && <p className="text-soft">On {asker.name}&apos;s page: <span lang="hi">{onPage}</span></p>}
           {reply.original !== reply.text && <p className="text-soft">In English: {reply.original}</p>}
         </>
       ) : (
         <>
           {task.replyText && <p className={quoteStyle}>{task.replyText}</p>}
-          <Button look="main" onClick={make} disabled={working}>
+          <Button look="main" onClick={() => make()} disabled={working}>
             {working ? <><Spinner />Making the voice reply…</> : "Make the voice reply"}
           </Button>
         </>
       )}
       {replyText && (
         <SendReply
-          key={`${key} ${replyText} ${reply !== undefined}`}
+          key={reply?.id ?? replyText}
           name={asker.name}
           text={replyText}
           audioBase64={reply?.audioBase64 ?? null}

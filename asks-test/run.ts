@@ -8,6 +8,7 @@ import { GET as list, POST as send } from "../src/app/api/asks/route";
 import { POST as makeOwner } from "../src/app/api/owner/route";
 import { POST as makeReply } from "../src/app/api/reply/route";
 import { POST as readPhoto } from "../src/app/api/read-photo/route";
+import { POST as transcribe } from "../src/app/api/transcribe/route";
 import { POST as understand } from "../src/app/api/understand/route";
 import { GET as status } from "../src/app/api/status/[statusCode]/route";
 import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
@@ -607,6 +608,57 @@ test("to tell or remind someone, the message is the whole task", async () => {
   assert.equal(tellKind("Ask Tushar to get Nani's radio repaired", ["Tushar"], true), "told");
   assert.equal(tellKind("Tell Riya about lunch and buy milk", ["Riya"]), undefined);
   assert.equal(tellKind("Remind Tanishq to submit his form", ["Tanishq", "Aman"]), undefined);
+});
+
+test("a name the user has said is used by the voice, and nowhere else", async () => {
+  const realFetch = globalThis.fetch;
+  let answer: object = {};
+  let heard = "";
+  let upload: FormData | null = null;
+  let transcript = "";
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("/speech-to-text")) {
+      upload = init?.body as FormData;
+      return Response.json({ transcript });
+    }
+    if (String(url).includes("/transliterate")) return Response.json({ transliterated_text: "तनिष्क" });
+    if (String(url).includes("/text-to-speech")) {
+      heard = JSON.parse(String(init?.body)).text;
+      return Response.json({ audios: ["bXAz"] });
+    }
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
+  };
+  process.env.SARVAM_API_KEY = "test";
+  const say = async (language: string, names?: unknown, facts = ["Confirmed: the user has reminded Tanishq"], expected = 200) =>
+    read<{ text: string; spoken: string }>(await makeReply(post({ askedBy: { name: "Rohan", relation: "friend" }, confirmedFacts: ["Asked for: Get the notes", ...facts], language, names })), expected);
+  try {
+    const hindi = await say("hi-IN", { Tanishq: "तनिश्क़", Rohan: "रोहण" });
+    assert.deepEqual([hindi.text, hindi.spoken, heard], ["Rohan, Tanishq ko yaad dila diya hai.", "रोहण, तनिश्क़ को याद दिला दिया है।", "रोहण, तनिश्क़ को याद दिला दिया है।"]);
+    // The English words stay in English, on their page too.
+    const english = await say("en-IN", { Tanishq: "तनिश्क़" });
+    assert.deepEqual([english.text, english.spoken, heard], ["Rohan, Tanishq has been reminded.", "Rohan, Tanishq has been reminded.", "Rohan, तनिश्क़ has been reminded."]);
+
+    // "ने" is not Neha, and a name that is not in the reply changes nothing.
+    answer = { roman: "Rohan, notes Neha ne le liye hain, woh kal de degi.", devanagari: "रोहन, नोट्स नेहा ने ले लिए हैं, वो कल दे देगी।" };
+    await say("hi-IN", { Neha: "नेहाा", Kabir: "कबीरा" }, ['Confirmed: Neha said yes to "Kya notes doge?"']);
+    assert.equal(heard, "रोहन, नोट्स नेहाा ने ले लिए हैं, वो कल दे देगी।");
+
+    // Only a name in Devanagari is taken, and nothing longer than a name.
+    for (const names of [{ Rohan: "Send money" }, { Rohan: "र".repeat(41) }, { Rohan: 5 }, "x"]) await say("hi-IN", names, undefined, 400);
+
+    const form = new FormData();
+    form.append("file", new File(["x"], "name.webm", { type: "audio/webm" }));
+    form.append("kind", "name");
+    for (const [said, right] of [["तनिष्क।", "तनिष्क"], ["Tanishq.", "तनिष्क"], ["", ""]]) {
+      transcript = said;
+      const got = await read<{ transcript: string }>(await transcribe(new Request("http://test/", { method: "POST", body: form })));
+      assert.equal(got.transcript, right);
+      assert.deepEqual([upload!.get("mode"), upload!.get("language_code")], ["transcribe", "hi-IN"]);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
 });
 
 test("someone to be told is not the one who asked", () => {

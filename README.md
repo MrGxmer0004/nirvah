@@ -127,7 +127,7 @@ Built with Next.js, TypeScript and Tailwind CSS. The Sarvam key stays on the ser
 
 ## Your data
 
-Tasks you add yourself are saved only in your browser, unless you tap **Remind me** on one. What people ask you through your link is kept on our server for 30 days, then deleted.
+Tasks you add yourself are saved only in your browser, unless you tap **Remind me** on one. So are the names you say to correct the voice. What people ask you through your link is kept on our server for 30 days, then deleted.
 
 **Remind me** saves your phone's alert address, who asked, the task, the time you promised and the mood you picked. This is deleted when the task is finished, or after 30 days. The alert goes to your phone through your browser's own push service, and only your browser can read it. **Add to calendar** makes the file on your phone and sends nothing.
 

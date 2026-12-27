@@ -19,7 +19,7 @@ type SpeakWords = Pick<
 >;
 
 /** The user's own screens are in English. The ask page passes the lines of the chosen language. */
-const ENGLISH: SpeakWords = {
+export const ENGLISH: SpeakWords = {
   holdToSpeak: "Hold and speak",
   micOpening: "Opening the microphone…",
   micListening: "Listening… let go when done",
@@ -33,11 +33,14 @@ const ENGLISH: SpeakWords = {
 export function HoldToSpeak({
   disabled,
   words = ENGLISH,
+  isName = false,
   onText,
   onProblem,
 }: {
   disabled: boolean;
   words?: SpeakWords;
+  /** Only a name is said, and it comes back in Devanagari. */
+  isName?: boolean;
   onText: (text: string) => void;
   onProblem: (problem: string) => void;
 }) {
@@ -122,6 +125,7 @@ export function HoldToSpeak({
     try {
       const form = new FormData();
       form.append("file", audio, `recap.${audio.type.split("/")[1] ?? "webm"}`);
+      if (isName) form.append("kind", "name");
       const { transcript } = await post<{ transcript: string }>("/api/transcribe", form);
       if (transcript) onText(transcript);
       else onProblem(words.micHeardNothing);

@@ -1,11 +1,21 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { NameFix } from "./NameFix";
 import { PauseIcon, PlayIcon } from "./icons";
 import { Button, Card, quoteStyle } from "./ui";
 
 /** The reply to read and hear before it goes out. */
-export function ReplyCard({ name, text, audioBase64 }: { name: string; text: string; audioBase64: string | null }) {
+export function ReplyCard({ name, text, audioBase64, people, working, onNameSaved }: {
+  name: string;
+  text: string;
+  audioBase64: string | null;
+  /** Whose names the voice says. */
+  people: string[];
+  working: boolean;
+  onNameSaved: () => void;
+}) {
+  const [fixing, setFixing] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   // The words still work when this browser can't play the audio.
@@ -32,10 +42,14 @@ export function ReplyCard({ name, text, audioBase64 }: { name: string; text: str
             onEnded={() => setPlaying(false)}
             onError={() => setBroken(true)}
           />
-          <Button onClick={toggle}>
-            {playing ? <PauseIcon /> : <PlayIcon />}
-            {playing ? "Pause" : "Listen first"}
-          </Button>
+          <div className="grid grid-cols-2 gap-3">
+            <Button className="px-3!" onClick={toggle}>
+              {playing ? <PauseIcon /> : <PlayIcon />}
+              {playing ? "Pause" : "Listen first"}
+            </Button>
+            <Button className="px-3!" aria-expanded={fixing} disabled={working} onClick={() => setFixing(!fixing)}>Name sounds wrong?</Button>
+          </div>
+          {fixing && <NameFix people={people} working={working} onSaved={onNameSaved} onCancel={() => setFixing(false)} />}
         </>
       ) : (
         <p role="status" className="rounded-box bg-accent-soft px-4 py-3">Read this out to {name}</p>

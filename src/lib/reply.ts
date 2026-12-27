@@ -98,6 +98,37 @@ function inRoman(text: string): string {
   });
 }
 
+/** One rough spelling for "Kabir" and "कबीर". It keeps the vowels, so that "नेहा" is not taken for "ने". */
+const rough = (word: string) =>
+  inRoman(word).toLowerCase().replace(/ee/g, "i").replace(/oo/g, "u").replace(/q/g, "k").replace(/w/g, "v").replace(/ph/g, "f").replace(/z/g, "j")
+    .replace(/(?<=.)a+/g, "").replace(/(.)\1+/g, "$1");
+
+/**
+ * The reply with names the way the user said them, for the voice. names holds them in Devanagari.
+ * Hindi and English voices read that as it is. For the other languages it goes into their own script first.
+ */
+export async function sayNames(spoken: string, asker: string, names: Record<string, string>, language: AskLanguage): Promise<string> {
+  const reads = ["hi-IN", "mr-IN", "en-IN"].includes(language);
+  let aloud = spoken;
+  for (const [name, said] of Object.entries(names)) {
+    if (name === asker) {
+      const start = reads ? said : await nameIn(said, language).catch(() => null);
+      if (start) aloud = aloud.replace(/^[^,]+,/, `${start},`);
+      continue;
+    }
+    // In the other languages an ending is often joined to a name, so there only the first name is changed.
+    if (!["hi-IN", "en-IN"].includes(language)) continue;
+    const parts = name.split(/\s+/).map(rough);
+    const words = [...aloud.matchAll(/[\p{L}\p{M}]+/gu)];
+    const comma = aloud.indexOf(",");
+    const at = words.findIndex((word, i) => word.index > comma && parts.every((part, n) => part !== "" && words[i + n] && rough(words[i + n][0]) === part));
+    if (at < 0) continue;
+    const last = words[at + parts.length - 1];
+    aloud = aloud.slice(0, words[at].index) + said + aloud.slice(last.index + last[0].length);
+  }
+  return aloud;
+}
+
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /**
