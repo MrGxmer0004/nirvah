@@ -61,23 +61,33 @@ async function main() {
 
   // The user pressed "I've done it". Nobody said that the form has reached Rohan.
   const rohan: Asker = { name: "Rohan", relation: "friend" };
-  const done = { roman: "Rohan, tere form ka kaam ho gaya hai.", devanagari: "रोहन, तेरे फ़ॉर्म का काम हो गया है।" };
+  const done = { roman: "Rohan, tumhare form ka kaam ho gaya hai.", devanagari: "रोहन, तुम्हारे फ़ॉर्म का काम हो गया है।" };
   for (const topic of ["Fill Rohan's form and give it back to him", "Fill the form, then return it"]) {
     for (const wrong of [
-      "tera form fill karke de diya hai.", "form fill karke return kar diya hai.", "tera form bhar ke lauta diya hai.",
-      "form fill ho gaya aur tujhe mil gaya hai.", "form bharke wapas kar diya hai.",
+      "tumhara form fill karke de diya hai.", "form fill karke return kar diya hai.", "tumhara form bhar ke lauta diya hai.",
+      "form fill ho gaya aur tumhe mil gaya hai.", "form bharke wapas kar diya hai.",
     ]) {
-      const fixed = await reply(rohan, topic, ALONE, [{ roman: `Rohan, ${wrong}`, devanagari: "रोहन, तेरा फ़ॉर्म भर के दे दिया है।" }, done]);
+      const fixed = await reply(rohan, topic, ALONE, [{ roman: `Rohan, ${wrong}`, devanagari: "रोहन, तुम्हारा फ़ॉर्म भर के दे दिया है।" }, done]);
       assert.equal(fixed.text, done.roman, wrong);
       assert.equal(prompts.length, 2, wrong);
     }
     const english = await reply(rohan, topic, ALONE, [{ text: "Rohan, your form has been filled and given to you." }, { text: "Rohan, your form is done." }], "en-IN");
     assert.equal(english.text, "Rohan, your form is done.");
   }
+  // Friends hear "tum", never "tu" or "tera", in the words and in the voice.
+  for (const tu of [
+    { roman: "Rohan, tera form bhar diya hai.", devanagari: "रोहन, तुम्हारा फ़ॉर्म भर दिया है।" },
+    { roman: "Rohan, tumhara form bhar diya hai.", devanagari: "रोहन, तेरा फ़ॉर्म भर दिया है।" },
+  ]) {
+    const tum = { roman: "Rohan, tumhara form bhar diya hai.", devanagari: "रोहन, तुम्हारा फ़ॉर्म भर दिया है।" };
+    assert.deepEqual(await reply(rohan, "Fill Rohan's form", ALONE, [tu, tum]), { text: tum.roman, spoken: tum.devanagari });
+    assert.equal(prompts.length, 2);
+    assert.match(prompts[0], /Say tum, never tu/);
+  }
   // Returning it was the whole task here, so that may be said. That it was given "to you" may not.
-  const book = { roman: "Rohan, teri kitaab library ko lauta di hai.", devanagari: "रोहन, तेरी किताब लाइब्रेरी को लौटा दी है।" };
+  const book = { roman: "Rohan, tumhari kitaab library ko lauta di hai.", devanagari: "रोहन, तुम्हारी किताब लाइब्रेरी को लौटा दी है।" };
   assert.equal((await reply(rohan, "Return Rohan's book to the library", ALONE, [book])).text, book.roman);
-  const toYou = { roman: "Rohan, tujhe notes de diye hain.", devanagari: "रोहन, तुझे नोट्स दे दिए हैं।" };
+  const toYou = { roman: "Rohan, tumhe notes de diye hain.", devanagari: "रोहन, तुम्हें नोट्स दे दिए हैं।" };
   assert.equal((await reply(rohan, "Return Rohan's notes", ALONE, [toYou])).text, "Rohan, tumne jo kaam kaha tha, woh ho gaya hai.");
 
   console.log("All reply checks passed.");

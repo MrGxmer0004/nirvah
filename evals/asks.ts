@@ -37,7 +37,7 @@ function dateIsRight(expected: Expected["dueSpoken"], due: string | null): boole
 
 async function test({ from, text, expected: e }: AskTest) {
   let answer: Understood | null = null;
-  let time: { at: string; reason: string } | null = null;
+  let time: { at: string | null; reason: string } | null = null;
   let error: string | null = null;
   try {
     answer = await understandAsk(text, from, owner);
@@ -45,7 +45,7 @@ async function test({ from, text, expected: e }: AskTest) {
   } catch (caught) {
     error = (caught as Error).message;
   }
-  const at = time ? Date.parse(time.at) : null;
+  const at = time?.at ? Date.parse(time.at) : null;
   const checks = answer && !error
     ? {
         request: answer.hasRequest === e.hasRequest && (answer.sensitive ?? false) === (e.sensitive ?? false),
@@ -93,7 +93,7 @@ async function main() {
     if (!r.answer.hasRequest) { console.log(`  no task${r.answer.sensitive ? ", show the warning" : ""}`); continue; }
     console.log(`  summary: ${r.answer.summary}\n  date:    ${r.answer.dueSpoken}   blocker: ${r.answer.blocker}`);
     for (const s of r.answer.steps) console.log(`  to ${s.to}: ${s.text}`);
-    if (r.time) {
+    if (r.time?.at) {
       const when = new Date(r.time.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "short", hour: "numeric" });
       console.log(`  time:    ${when}. ${r.time.reason}`);
     }

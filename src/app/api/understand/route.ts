@@ -28,8 +28,10 @@ export async function POST(request: Request) {
     return fromStore(async () => understandAsk(transcript, from, await nameOfOwner(ownerKey)));
   }
 
+  // The user's own answer, when their words did not say who asked.
+  const askedBy = typeof body.askedBy === "string" ? body.askedBy.trim().slice(0, 60) : "";
   try {
-    return Response.json(await understandRecap(transcript));
+    return Response.json(await understandRecap(transcript, askedBy));
   } catch (error) {
     return sarvamFailed(error);
   }
