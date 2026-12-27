@@ -148,6 +148,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
         {at("ask") && <Problem id="ask-problem">{at("ask")}</Problem>}
         <HoldToSpeak
           disabled={working}
+          words={words}
           onProblem={(message) => setProblem(message ? { field: "mic", text: message } : null)}
           onText={(spoken) => {
             setText((typed) => (typed.trim() ? `${typed.trim()} ${spoken}` : spoken).slice(0, MAX_TEXT));

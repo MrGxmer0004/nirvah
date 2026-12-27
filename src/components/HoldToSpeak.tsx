@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { post, problemText } from "@/lib/api";
+import type { AskerText } from "@/lib/askerText";
 import { MicIcon, Spinner } from "./icons";
 import { Button } from "./ui";
 
@@ -9,25 +10,41 @@ const MAX_MS = 25_000; // Saaras takes at most 30 seconds
 const MIN_MS = 500;
 const FORMATS = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
-type Phase = "idle" | "opening" | "recording" | "writing";
+const PHASES = ["idle", "opening", "recording", "writing"] as const;
+type Phase = (typeof PHASES)[number];
 
-const LABELS: Record<Phase, string> = {
-  idle: "Hold and speak",
-  opening: "Opening the microphone…",
-  recording: "Listening… let go when done",
-  writing: "Writing it down…",
+type SpeakWords = Pick<
+  AskerText,
+  "holdToSpeak" | "micOpening" | "micListening" | "micWriting" | "micOff" | "micReady" | "micTooShort" | "micHeardNothing"
+>;
+
+/** The user's own screens are in English. The ask page passes the lines of the chosen language. */
+const ENGLISH: SpeakWords = {
+  holdToSpeak: "Hold and speak",
+  micOpening: "Opening the microphone…",
+  micListening: "Listening… let go when done",
+  micWriting: "Writing it down…",
+  micOff: "The microphone is off or not allowed. You can type instead.",
+  micReady: "The microphone is ready. Hold the button while you speak.",
+  micTooShort: "That was too short. Hold the button while you speak.",
+  micHeardNothing: "Nirvah didn't hear anything. Try again, or type it.",
 };
 
 export function HoldToSpeak({
   disabled,
+  words = ENGLISH,
   onText,
   onProblem,
 }: {
   disabled: boolean;
+  words?: SpeakWords;
   onText: (text: string) => void;
   onProblem: (problem: string) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
+  const labels: Record<Phase, string> = {
+    idle: words.holdToSpeak, opening: words.micOpening, recording: words.micListening, writing: words.micWriting,
+  };
   const [seconds, setSeconds] = useState(0);
   const holding = useRef(false);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -60,7 +77,7 @@ export function HoldToSpeak({
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       setPhase("idle");
-      onProblem("The microphone is off or not allowed. You can type instead.");
+      onProblem(words.micOff);
       return;
     }
     const close = () => stream.getTracks().forEach((track) => track.stop());
@@ -69,7 +86,7 @@ export function HoldToSpeak({
     if (!holding.current) {
       close();
       setPhase("idle");
-      onProblem("The microphone is ready. Hold the button while you speak.");
+      onProblem(words.micReady);
       return;
     }
 
@@ -85,7 +102,7 @@ export function HoldToSpeak({
       close();
       if (Date.now() - startedAt < MIN_MS) {
         setPhase("idle");
-        onProblem("That was too short. Hold the button while you speak.");
+        onProblem(words.micTooShort);
         return;
       }
       write(new Blob(chunks, { type: (recording.mimeType || "audio/webm").split(";")[0] }));
@@ -107,7 +124,7 @@ export function HoldToSpeak({
       form.append("file", audio, `recap.${audio.type.split("/")[1] ?? "webm"}`);
       const { transcript } = await post<{ transcript: string }>("/api/transcribe", form);
       if (transcript) onText(transcript);
-      else onProblem("Nirvah didn't hear anything. Try again, or type it.");
+      else onProblem(words.micHeardNothing);
     } catch (error) {
       onProblem(problemText(error));
     } finally {
@@ -117,8 +134,7 @@ export function HoldToSpeak({
 
   return (
     <Button
-      // Tall enough for two lines, so the button never moves under the finger.
-      className={`min-h-17 w-full gap-3! touch-none px-4! py-1! ${phase === "recording" ? "border-accent! bg-accent! text-white!" : ""}`}
+      className={`min-h-17 w-full touch-none px-3! py-1.5! active:scale-100! ${phase === "recording" ? "border-accent! bg-accent! text-white!" : ""}`}
       disabled={disabled || phase === "writing"}
       aria-live="polite"
       onPointerDown={(event) => {
@@ -139,11 +155,18 @@ export function HoldToSpeak({
       }}
       onBlur={stop}
     >
-      {phase === "idle" && <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-white"><MicIcon /></span>}
-      {phase === "recording" && <span aria-hidden="true" className="mx-1 size-3 shrink-0 animate-pulse rounded-full bg-white" />}
-      {(phase === "opening" || phase === "writing") && <Spinner />}
-      <span>{LABELS[phase]}</span>
-      {phase === "recording" && <span aria-hidden="true" className="whitespace-nowrap tabular-nums">0:{String(seconds).padStart(2, "0")}</span>}
+      {/* Every line keeps its place, so the button is always as tall as the longest one, in any language. */}
+      <span className="grid w-full">
+        {PHASES.map((each) => (
+          <span key={each} className={`col-start-1 row-start-1 flex items-center justify-center gap-2.5 ${each === phase ? "" : "invisible"}`}>
+            {each === "idle" && <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-white"><MicIcon /></span>}
+            {each === "recording" && <span aria-hidden="true" className="size-3 shrink-0 animate-pulse rounded-full bg-white" />}
+            {(each === "opening" || each === "writing") && <Spinner />}
+            <span>{labels[each]}</span>
+            {each === "recording" && <span aria-hidden="true" className="whitespace-nowrap tabular-nums">0:{String(seconds).padStart(2, "0")}</span>}
+          </span>
+        ))}
+      </span>
     </Button>
   );
 }
