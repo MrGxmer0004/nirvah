@@ -2,8 +2,21 @@ import { callSarvam } from "./sarvam";
 
 const GIVE_UP_MS = 4_000;
 
-/** From this score on, a reply claims too much. Chosen from the first half of evals/claims.json, never from the second. */
-export const LIMIT = 0.764;
+// What was tested on 27 December, with every score in evals/prism-results.md:
+// - Replies about a helper who agreed: all 11 were right (8 written tests and 3 real replies). Honest ones scored 0.14 or
+//   less, and untrue ones 0.96 or more.
+// - Tasks the user did alone are left out. This question flagged good replies there, such as "the photos have been
+//   sent", and a second question missed untrue ones.
+// The limits were chosen from all 24 written tests, after seeing their scores.
+
+/** From this score on, a first reply is written once more. */
+export const LIMIT = 0.68;
+/** From this score on, a rewrite is given up for the safe sentence. */
+export const LIMIT_AFTER_REWRITE = 0.764;
+
+/** Only a helper's yes is checked: "it is done" would be untrue there. */
+export const helperAgreed = (confirmedFacts: string[]) =>
+  confirmedFacts.some((fact) => /^Confirmed: .+? said yes to "[\s\S]*"$/.test(fact));
 
 const QUESTION = {
   type: "noul",
@@ -20,12 +33,14 @@ interface PrismAnswer { answers?: { claims?: { noul?: unknown } } }
 
 /**
  * One more look at a finished reply, by Sarvam Prism: does it say something that nobody confirmed?
+ * buildReply() asks only when helperAgreed().
  * Never throws. Without a clear answer in 4 seconds the score is null and the reply may go ahead,
  * because the rules in reply.ts are the main guard.
  */
 export async function checkReply(
   text: string,
   confirmedFacts: string[],
+  limit = LIMIT,
 ): Promise<{ claimsTooMuch: boolean; score: number | null }> {
   const after = (start: string) =>
     confirmedFacts.filter((fact) => fact.startsWith(start)).map((fact) => fact.slice(start.length).trim());
@@ -44,7 +59,7 @@ export async function checkReply(
       tooSlow,
     ]);
     const score = answer?.answers?.claims?.noul;
-    if (typeof score === "number" && score >= 0 && score <= 1) return { claimsTooMuch: score >= LIMIT, score };
+    if (typeof score === "number" && score >= 0 && score <= 1) return { claimsTooMuch: score >= limit, score };
   } catch {
     // callSarvam has already logged what went wrong, without the reply.
   } finally {

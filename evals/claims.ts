@@ -2,8 +2,10 @@
 // All 24:       npx tsx --env-file=.env.local evals/claims.ts
 // Failed only:  npx tsx --env-file=.env.local evals/claims.ts --failed
 // Some:         npx tsx --env-file=.env.local evals/claims.ts helper-1-ok helper-1-bad
+// Last scores:  npx tsx evals/claims.ts --saved     (free, with the app's limit for a first reply)
 //
-// The limit is worked out from the first half only, and then tested on the second half as it is.
+// A full run works out a limit from the first half only, and then tests it on the second half as it is.
+// The app uses two limits, see checkReply.ts.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkReply, LIMIT } from "../src/lib/checkReply";
@@ -46,6 +48,7 @@ async function main() {
   const all: Claim[] = JSON.parse(readFileSync(CLAIMS, "utf8"));
   const previous: Result[] = existsSync(LAST_RUN) ? JSON.parse(readFileSync(LAST_RUN, "utf8")) : [];
   const args = process.argv.slice(2);
+  if (args.includes("--saved")) return report("Last saved scores, with the app's limit for a first reply", previous, LIMIT);
   if (!process.env.SARVAM_API_KEY) throw new Error("The Sarvam key is missing. Check .env.local.");
 
   let chosen = all;

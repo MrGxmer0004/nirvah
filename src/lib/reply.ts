@@ -1,4 +1,5 @@
 import type { AskLanguage } from "./asks";
+import { LIMIT, LIMIT_AFTER_REWRITE, checkReply, helperAgreed } from "./checkReply";
 import { GENDERED } from "./gender";
 import { SarvamError, chatJson, withOneRetry, type ChatMessage } from "./sarvam";
 import { nameIn, translate } from "./translate";
@@ -320,13 +321,16 @@ export async function buildReply(asked: ReplyInput): Promise<Reply> {
   const told = toldIn(asked.confirmedFacts);
   if (told) return toldReply(asked, told);
   let followUp: ChatMessage[] = [];
+  let tries = 0;
   try {
     return await withOneRetry(async () => {
+      const limit = ++tries === 1 ? LIMIT : LIMIT_AFTER_REWRITE;
       const answer = await chatJson(systemPrompt(input), input.confirmedFacts.join("\n"), "reply", schema(input.language), followUp);
       const [text, copy] = KEYS[input.language].map((key) =>
         String((answer as Record<string, unknown> | null)?.[key] ?? "").trim(),
       );
-      const broken = brokenRule(text, input) ?? (copy === undefined ? null : brokenCopy(copy, text, input));
+      const broken = brokenRule(text, input) ?? (copy === undefined ? null : brokenCopy(copy, text, input))
+        ?? (helperAgreed(input.confirmedFacts) && (await checkReply(text, input.confirmedFacts, limit)).claimsTooMuch ? "it says something that no Confirmed line shows" : null);
       if (broken) {
         // Asked the same way, the model would make the same mistake.
         followUp = [
