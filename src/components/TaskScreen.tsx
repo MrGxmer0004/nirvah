@@ -7,6 +7,7 @@ import { fullText, shownTopic } from "@/lib/shownTask";
 import { updateAskOf } from "@/lib/useAsks";
 import { changeTask, openTask } from "@/lib/taskStore";
 import { closeTask, markDoneByUser, mustCheckFirst, taskState, topicOf, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
+import { CalendarButton } from "./CalendarButton";
 import { ArrowLeftIcon, ClockIcon, TickIcon } from "./icons";
 import { EditMessage, MessageCard } from "./MessageCard";
 import { SensitiveAsk } from "./SensitiveAsk";
@@ -122,7 +123,11 @@ export function TaskScreen({ task }: { task: SavedTask }) {
         </Card>
       )}
       {task.promisedAt && pickingSince === null && (
-        <Button className="self-start" onClick={() => setPickingSince(Date.now())}>Change the time</Button>
+        <div className="grid grid-cols-2 gap-3">
+          <Button className="px-3!" onClick={() => setPickingSince(Date.now())}>Change time</Button>
+          {/* A calendar entry rings too, and a sensitive ask never gets a reminder. */}
+          {!task.understood.sensitive && <CalendarButton key={task.promisedAt} name={name} summary={topicOf(task)} promisedAt={task.promisedAt} />}
+        </div>
       )}
       {pickingSince !== null && (
         <Card>
