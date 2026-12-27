@@ -139,4 +139,4 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 ### Known issues
 
 * In Bengali, an ask that says "by Sunday" can be shown as "before Sunday" in the task. In our test, the suggested time was still early enough.
-* When a list mixes things to buy and things to collect, the one-line summary can use one verb for all of them, such as "Buy milk and grandmother's glasses". Your own words are shown below it as the full list.
+* When a list mixes things to buy and things to collect, the one-line summary can use one verb for all of them, such as "Buy milk and grandmother's glasses". Your own words are shown below it in full.

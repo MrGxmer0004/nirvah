@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { problemText } from "@/lib/api";
 import { dayAndTime } from "@/lib/indiaTime";
-import { fullList, shownTopic } from "@/lib/shownTask";
+import { fullText, shownTopic } from "@/lib/shownTask";
 import { updateAskOf } from "@/lib/useAsks";
 import { changeTask, openTask } from "@/lib/taskStore";
 import { closeTask, markDoneByUser, mustCheckFirst, taskState, topicOf, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
@@ -29,7 +29,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
   const [problem, setProblem] = useState("");
   const state = taskState(task);
   const name = task.understood.askedBy?.name ?? "";
-  const list = fullList(task);
+  const words = fullText(task);
 
   /** Tells the asker's page first, so the two never disagree. */
   async function save(update: () => Promise<void>, change: (current: SavedTask) => SavedTask) {
@@ -115,10 +115,10 @@ export function TaskScreen({ task }: { task: SavedTask }) {
           <p className={`${quoteStyle} whitespace-pre-wrap`}>{task.transcript.trim()}</p>
         </Card>
       )}
-      {list && (
+      {words && (
         <Card>
-          <h2 className="text-soft">Full list</h2>
-          <p className="break-words whitespace-pre-wrap">{list}</p>
+          <h2 className="text-soft">Full text</h2>
+          <p className="break-words whitespace-pre-wrap">{words}</p>
         </Card>
       )}
       {task.promisedAt && pickingSince === null && (

@@ -10,7 +10,7 @@ import { POST as readPhoto } from "../src/app/api/read-photo/route";
 import { POST as understand } from "../src/app/api/understand/route";
 import { GET as status } from "../src/app/api/status/[statusCode]/route";
 import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
-import { fullList, shownTopic, splitDate } from "../src/lib/shownTask";
+import { fullText, shownTopic, splitDate } from "../src/lib/shownTask";
 import { suggestTime } from "../src/lib/suggestTime";
 import { understandAsk } from "../src/lib/understandAsk";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
@@ -444,29 +444,42 @@ test("a date is shown once, and only taken off the end", () => {
 
   const made = (summary: string, transcript = "Mummy ne bola") =>
     newTask(transcript, { hasRequest: true, askedBy: { name: "Mummy", relation: "parent" }, summary, dueSpoken: "Saturday tak", blocker: null, steps: [] });
-  const promised = (summary: string, promisedAt: string | null = SUNDAY) => ({ ...made(summary), promisedAt });
-  assert.equal(shownTopic(promised(LIST)), "Buy milk, rice, batteries, red thread, and grandmother's glasses");
-  assert.equal(shownTopic(promised(LIST, null)), LIST);
-  assert.equal(shownTopic({ ...promised(LIST), closedAt: SUNDAY }), LIST);
-  // The day of the lunch is not when the user does it.
-  assert.equal(shownTopic(promised("Tell Pooja to come for lunch on Sunday")), "Tell Pooja to come for lunch");
+  // Said on Monday 28 December, at 11:30 PM in India.
+  const promised = (summary: string, promisedAt: string | null) => ({ ...made(summary), createdAt: "2026-12-28T18:00:00.000Z", promisedAt });
+  const [WEDNESDAY, SATURDAY, NEXT_SATURDAY] = ["2026-12-30T11:00:00.000Z", "2027-01-02T12:30:00.000Z", "2027-01-09T12:30:00.000Z"];
+  const LIST_ONLY = "Buy milk, rice, batteries, red thread, and grandmother's glasses";
+  assert.equal(shownTopic(promised(FEE, WEDNESDAY)), "Pay the mess fee of Rs 4,500 for January");
+  assert.equal(shownTopic(promised(FEE, SATURDAY)), FEE);
+  assert.equal(shownTopic(promised(LIST, SATURDAY)), LIST_ONLY);
+  assert.equal(shownTopic(promised(LIST, "2027-01-01T19:00:00.000Z")), LIST_ONLY, "12:30 AM on Saturday in India");
+  // Mummy said Saturday, so any other day keeps her words.
+  for (const other of [MONDAY, SUNDAY, NEXT_SATURDAY, null]) assert.equal(shownTopic(promised(LIST, other)), LIST);
+  assert.equal(shownTopic({ ...promised(LIST, SATURDAY), closedAt: SUNDAY }), LIST);
+  assert.equal(shownTopic(promised("Tell Pooja to come for lunch on Sunday", SUNDAY)), "Tell Pooja to come for lunch");
   assert.equal(shownTopic(promised("Tell Pooja to come for lunch on Sunday", MONDAY)), "Tell Pooja to come for lunch on Sunday");
+  assert.equal(shownTopic(promised("Pay the rent by the day after tomorrow", WEDNESDAY)), "Pay the rent");
+  assert.equal(shownTopic(promised("Pay the rent tomorrow", WEDNESDAY)), "Pay the rent tomorrow");
+  assert.equal(shownTopic(promised("Pay the rent by 2 January", SATURDAY)), "Pay the rent");
+  // Not that day, or not one clear day.
+  for (const whole of ["Buy the tickets before Saturday", "Pay the rent by next Saturday", "Pay the rent by 2 January 2028", "Finish it this week", "Come home by 5 PM"]) {
+    assert.equal(shownTopic(promised(whole, SATURDAY)), whole);
+  }
   // What is saved, and what the reply is made from, stays whole.
-  const task = promised(LIST);
+  const task = promised(LIST, SATURDAY);
   assert.equal(task.understood.summary, LIST);
   assert.equal(confirmedFacts(markDoneByUser(task))[0], `Asked for: ${LIST}`);
 });
 
-test("a list keeps its amounts", () => {
+test("the user's own words stay in full, with every amount", () => {
   const understood = { hasRequest: true, askedBy: null, summary: "Buy milk and rice", dueSpoken: null, blocker: null, steps: [] };
   const lines = "Milk 2 packets\nRice 5 kg\nBatteries 4";
-  assert.equal(fullList({ transcript: `Mummy asked me: ${lines}`, understood }), lines);
-  assert.equal(fullList({ transcript: "Class teacher asked me: Bring Rs 250", understood }), "Bring Rs 250");
-  assert.equal(fullList({ transcript: `Mummy ne bola:\n${lines}`, understood }), `Mummy ne bola:\n${lines}`);
-  assert.equal(fullList({ transcript: "Mummy asked me to buy milk", understood }), null);
-  assert.equal(fullList({ transcript: `Mummy asked me: ${lines}`, understood: { ...understood, sensitive: true } }), null);
+  assert.equal(fullText({ transcript: `Mummy asked me: ${lines}`, understood }), lines);
+  assert.equal(fullText({ transcript: "Class teacher asked me: Bring Rs 250", understood }), "Bring Rs 250");
+  assert.equal(fullText({ transcript: `Mummy ne bola:\n${lines}`, understood }), `Mummy ne bola:\n${lines}`);
+  assert.equal(fullText({ transcript: "Mummy asked me to buy milk", understood }), null);
+  assert.equal(fullText({ transcript: `Mummy asked me: ${lines}`, understood: { ...understood, sensitive: true } }), null);
   // Before Sarvam has read it, the summary is already the whole text.
-  assert.equal(fullList({ transcript: lines, understood: { ...understood, summary: lines } }), null);
+  assert.equal(fullText({ transcript: lines, understood: { ...understood, summary: lines } }), null);
 });
 
 test("times are India time, whatever the phone says", () => {

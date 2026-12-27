@@ -1,4 +1,4 @@
-import { fullList, splitDate } from "@/lib/shownTask";
+import { fullText, splitDate } from "@/lib/shownTask";
 import type { SavedTask } from "@/lib/tasks";
 import { Spinner, TickIcon } from "./icons";
 import { Button, Card, Screen, quoteStyle, titleStyle } from "./ui";
@@ -16,11 +16,11 @@ export function CheckScreen({
 }) {
   const { askedBy, summary, dueSpoken, blocker } = task.understood;
   const parts = splitDate(summary);
-  const list = fullList(task);
+  const words = fullText(task);
   const rows: [label: string, value: string | null, style?: string][] = [
     ["Who asked", askedBy?.name ?? null],
     ["What", parts?.what ?? summary],
-    ...(list ? [["Full list", list, "break-words whitespace-pre-wrap"] as [string, string, string]] : []),
+    ...(words ? [["Full text", words, "break-words whitespace-pre-wrap"] as [string, string, string]] : []),
     ["By when", parts?.when ?? dueSpoken ?? "Not said"],
     ...(blocker ? [["In the way", blocker] as [string, string]] : []),
   ];
