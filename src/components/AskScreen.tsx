@@ -16,6 +16,8 @@ const MAX_LENGTH = 1000;
 const MAX_NAME = 40;
 const MAX_PHOTO_LENGTH = 900; // leaves room for who asked
 
+const STARTERS = ["Mummy asked me to ", "My friend needs "];
+
 /** The one thing that is asked for now, with everything known so far. */
 interface Asking { missing: Missing; understood: Understood; answers: Answers; own?: Suggestion }
 
@@ -46,6 +48,17 @@ export function AskScreen({
   const busy = working || reading;
   const ready = text.trim() !== "" && (!fromPhoto || askedBy.trim() !== "");
   const [asking, setAsking] = useState<Asking | null>(null);
+
+  // A starter never replaces the user's own words.
+  const canStart = !fromPhoto && !asking && (text.trim() === "" || STARTERS.includes(text));
+
+  /** Fills the box, with the cursor where the user goes on. */
+  function start(starter: string) {
+    setText(() => starter);
+    const box = document.getElementById("recap") as HTMLTextAreaElement | null;
+    box?.focus();
+    requestAnimationFrame(() => box?.setSelectionRange(starter.length, starter.length));
+  }
 
   const Heading = big ? "h1" : "h2";
   const heading = useRef<HTMLHeadingElement>(null);
@@ -137,7 +150,8 @@ export function AskScreen({
         <textarea
           id="recap"
           className={`${fieldStyle} resize-none ${fromPhoto ? "field-sizing-content max-h-96 min-h-56" : "min-h-32"}`}
-          placeholder="Say who asked, what they need, and by when"
+          placeholder="Mummy asked me to collect her glasses from the shop by Saturday, 6 PM"
+          aria-describedby={fromPhoto ? undefined : "recap-how"}
           value={text}
           maxLength={fromPhoto ? MAX_PHOTO_LENGTH : MAX_LENGTH}
           disabled={busy}
@@ -147,6 +161,12 @@ export function AskScreen({
             setAsking(null);
           }}
         />
+        {!fromPhoto && <p id="recap-how" className="-mt-2 text-soft">Who asked, what they need, by when</p>}
+        {canStart && (
+          <div className="flex flex-wrap gap-3">
+            {STARTERS.map((starter) => <Button key={starter} className="grow px-3!" disabled={busy} onClick={() => start(starter)}>{starter.trim()}…</Button>)}
+          </div>
+        )}
         {fromPhoto && (
           <p role="status" className="text-soft">
             {fromPhoto.cut ? "The photo had more words than fit here. Keep only what they asked for." : "This is what the photo says. Fix anything that is wrong."}
