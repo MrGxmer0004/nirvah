@@ -26,6 +26,9 @@ export function dayAndTime(iso: string): string {
   return `${DAYS[local.getUTCDay()]} ${local.getUTCDate()} ${MONTHS[local.getUTCMonth()]}, ${clock}`;
 }
 
+/** "Sun 3 Jan, 6 PM", for a button. */
+export const shortDayAndTime = (iso: string) => dayAndTime(iso).replace(/^(\w{3})\w* (\d+) (\w{3})\w*/, "$1 $2 $3");
+
 /** "By Sunday" means by 8 PM that day, or by its last minute when 8 PM has passed. */
 export function endOfDay(day: string, now: number): string | null {
   const evening = fromIndia(`${day}T20:00`);

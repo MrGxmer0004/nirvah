@@ -1,19 +1,42 @@
 import { Suspense } from "react";
 import { APP_NAME } from "@/lib/config";
 import { StoreError } from "@/lib/store";
-import { Problem } from "./ui";
+import { Card, Grey, Problem } from "./ui";
 
 /** The frame around the two pages that people without the app see. */
-export function AskerPage({ children }: { children: React.ReactNode }) {
+export function AskerPage({ loading, children }: { loading: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6">
       <header className="flex min-h-12 items-center">
         <p className="font-serif text-3xl tracking-tight">{APP_NAME}</p>
       </header>
-      <main>
-        <Suspense fallback={<p role="status">Opening…</p>}>{children}</Suspense>
+      <main className="flex flex-1 flex-col">
+        <Suspense fallback={<div role="status" aria-label="Opening…" className="flex flex-1 flex-col gap-6">{loading}</div>}>{children}</Suspense>
       </main>
     </div>
+  );
+}
+
+/** Grey shapes in the size of the ask form. */
+export function AskLoading() {
+  return (
+    <>
+      <Grey className="h-13 w-full" />
+      <Grey className="h-22 w-4/5" />
+      <Grey className="h-64 w-full" />
+      <Grey className="h-72 w-full" />
+    </>
+  );
+}
+
+/** The same for the card on the status page. */
+export function StatusLoading() {
+  return (
+    <Card className="my-auto flex flex-col items-center gap-4">
+      <span className="my-2 size-28 animate-pulse rounded-full bg-line" />
+      <Grey className="h-11 w-4/5" />
+      <Grey className="h-11 w-3/5" />
+    </Card>
   );
 }
 

@@ -1,5 +1,6 @@
 import type { Understood } from "@/lib/types";
-import { Button, Card, quoteStyle, titleStyle } from "./ui";
+import { Spinner, TickIcon } from "./icons";
+import { Button, Card, Screen, quoteStyle, titleStyle } from "./ui";
 
 export function CheckScreen({
   understood,
@@ -19,7 +20,16 @@ export function CheckScreen({
     ["In the way", understood.blocker ?? "Nothing"],
   ];
   return (
-    <div className="flex flex-col gap-4">
+    <Screen
+      buttons={
+        <>
+          <Button look="main" disabled={working} onClick={onRight}>
+            {working ? <><Spinner />Finding a time…</> : <><TickIcon />Yes, that&apos;s right</>}
+          </Button>
+          <Button look="quiet" disabled={working} onClick={onWrong}>No, change what I said</Button>
+        </>
+      }
+    >
       <h1 className={titleStyle}>Is this right?</h1>
       <Card>
         <dl className="flex flex-col gap-4">
@@ -31,8 +41,6 @@ export function CheckScreen({
           ))}
         </dl>
       </Card>
-      <Button look="main" disabled={working} onClick={onRight}>{working ? "Finding a time…" : "Yes, that's right"}</Button>
-      <Button look="quiet" disabled={working} onClick={onWrong}>No, change what I said</Button>
-    </div>
+    </Screen>
   );
 }

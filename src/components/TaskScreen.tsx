@@ -6,11 +6,12 @@ import { dayAndTime } from "@/lib/indiaTime";
 import { updateAskOf } from "@/lib/useAsks";
 import { changeTask, openTask } from "@/lib/taskStore";
 import { closeTask, markDoneByUser, mustCheckFirst, taskState, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
+import { ArrowLeftIcon, ClockIcon, TickIcon } from "./icons";
 import { EditMessage, MessageCard } from "./MessageCard";
 import { SensitiveAsk } from "./SensitiveAsk";
 import { TellScreen } from "./TellScreen";
 import { TimePicker } from "./TimePicker";
-import { Button, Card, Problem, quoteStyle, titleStyle } from "./ui";
+import { BigTick, Button, Card, Problem, Screen, quoteStyle, titleStyle } from "./ui";
 
 const TITLES = {
   needs_approval: "Check each message",
@@ -66,10 +67,13 @@ export function TaskScreen({ task }: { task: SavedTask }) {
 
   if (state === "closed") {
     return (
-      <div className="flex flex-col gap-2">
-        <h1 className={titleStyle}>{task.tellMe === false ? "Done." : `Done. ${name} knows.`}</h1>
-        <p className="text-soft">{task.understood.summary}</p>
-      </div>
+      <Screen buttons={<Button look="main" onClick={() => openTask("")}><ArrowLeftIcon />All tasks</Button>}>
+        <Card className="flex flex-col gap-3 text-center">
+          <BigTick />
+          <h1 className={titleStyle}>{task.tellMe === false ? "Done." : `Done. ${name} knows.`}</h1>
+          <p className="break-words text-soft">{task.understood.summary}</p>
+        </Card>
+      </Screen>
     );
   }
 
@@ -96,13 +100,13 @@ export function TaskScreen({ task }: { task: SavedTask }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="fade-in flex flex-1 flex-col gap-4">
       <div>
         <h1 className={titleStyle}>{task.steps.length ? TITLES[state] : "Only you can do this one"}</h1>
         <p className="mt-1 break-words text-soft">
           For {name}{task.understood.sensitive ? "" : `: ${task.understood.summary}`}
         </p>
-        {task.promisedAt && <p className="font-medium">By {dayAndTime(task.promisedAt)}</p>}
+        {task.promisedAt && <p className="mt-1 flex gap-2 font-medium [&>svg]:mt-0.5"><ClockIcon />By {dayAndTime(task.promisedAt)}</p>}
       </div>
       {task.understood.sensitive && (
         <Card aria-label={`What ${name} wrote`}>
@@ -134,18 +138,18 @@ export function TaskScreen({ task }: { task: SavedTask }) {
       ))}
       {task.steps.length === 0 && !adding && (
         <>
-          <Card className="flex flex-col gap-4">
+          <Card>
             <p>{task.tellMe === false ? `${name}'s page will say "Done".` : `When it's done, ${name} gets to hear about it.`}</p>
-            <div className="grid grid-cols-2 gap-3">
-              <Button onClick={() => openTask("")}>Not yet</Button>
-              <Button look="main" disabled={working} onClick={markDone}>I&apos;ve done it</Button>
-            </div>
           </Card>
-          <Button look="quiet" onClick={() => setAdding(true)}>Write a message</Button>
+          <div className="mt-auto flex flex-col gap-3">
+            <Button look="main" disabled={working} onClick={markDone}><TickIcon />I&apos;ve done it</Button>
+            <Button onClick={() => openTask("")}>Not yet</Button>
+            <Button look="quiet" onClick={() => setAdding(true)}>Write a message</Button>
+          </div>
         </>
       )}
       {task.askId && task.steps.length > 0 && (
-        <Button look={state === "arranged" ? "main" : "second"} disabled={working} onClick={markDone}>It&apos;s done</Button>
+        <Button look={state === "arranged" ? "main" : "second"} disabled={working} onClick={markDone}><TickIcon />It&apos;s done</Button>
       )}
       {adding && (
         <EditMessage

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { buildSmsLink } from "@/lib/sms";
 import { SentQuestion } from "./SentQuestion";
+import { CopyIcon, MessageIcon } from "./icons";
 import { Button, buttonStyles } from "./ui";
 
 /** Sends the person who asked the exact words of the reply, from the user's own phone. */
@@ -34,12 +35,12 @@ export function SendReply({ name, text, onSent }: { name: string; text: string; 
   }
 
   return (
-    <div role="group" aria-label={`Message to ${name}`} className="grid grid-cols-[2fr_1fr] gap-3">
+    <div role="group" aria-label={`Message to ${name}`} className="flex flex-wrap gap-3">
       {/* No number is saved for the person who asked: the user picks them in the messages app. */}
-      <a className={buttonStyles.second} href={buildSmsLink("", text)} onClick={() => setAsking(true)}>
-        Send as a message
+      <a className={`${buttonStyles.second} grow px-3!`} href={buildSmsLink("", text)} onClick={() => setAsking(true)}>
+        <MessageIcon />Send as a message
       </a>
-      <Button onClick={copy}>Copy</Button>
+      <Button className="grow px-3!" onClick={copy}><CopyIcon />Copy</Button>
     </div>
   );
 }

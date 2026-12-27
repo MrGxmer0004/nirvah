@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Instrument_Serif } from "next/font/google";
-import { APP_NAME } from "@/lib/config";
+import { APP_LINE, APP_NAME } from "@/lib/config";
 import "./globals.css";
 
 const sans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
@@ -13,10 +13,10 @@ const serif = Instrument_Serif({
 
 export const metadata: Metadata = {
   title: APP_NAME,
-  description: "Finish what the people close to you ask you to do.",
+  description: APP_LINE,
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#254d3e" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { post, problemText } from "@/lib/api";
+import { MicIcon, Spinner } from "./icons";
 import { Button } from "./ui";
 
 const MAX_MS = 25_000; // Saaras takes at most 30 seconds
@@ -27,6 +28,7 @@ export function HoldToSpeak({
   onProblem: (problem: string) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
+  const [seconds, setSeconds] = useState(0);
   const holding = useRef(false);
   const recorder = useRef<MediaRecorder | null>(null);
 
@@ -39,6 +41,12 @@ export function HoldToSpeak({
     }
     recorder.current?.stream.getTracks().forEach((track) => track.stop());
   }, []);
+
+  useEffect(() => {
+    if (phase !== "recording") return;
+    const count = setInterval(() => setSeconds((current) => current + 1), 1000);
+    return () => clearInterval(count);
+  }, [phase]);
 
   async function start() {
     if (disabled || phase !== "idle") return;
@@ -83,6 +91,7 @@ export function HoldToSpeak({
       write(new Blob(chunks, { type: (recording.mimeType || "audio/webm").split(";")[0] }));
     };
     recording.start();
+    setSeconds(0);
     setPhase("recording");
   }
 
@@ -108,7 +117,8 @@ export function HoldToSpeak({
 
   return (
     <Button
-      className={`w-full touch-none ${phase === "recording" ? "border-accent! bg-accent-soft!" : ""}`}
+      // Tall enough for two lines, so the button never moves under the finger.
+      className={`min-h-17 w-full gap-3! touch-none px-4! py-1! ${phase === "recording" ? "border-accent! bg-accent! text-white!" : ""}`}
       disabled={disabled || phase === "writing"}
       aria-live="polite"
       onPointerDown={(event) => {
@@ -129,7 +139,11 @@ export function HoldToSpeak({
       }}
       onBlur={stop}
     >
-      {LABELS[phase]}
+      {phase === "idle" && <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-white"><MicIcon /></span>}
+      {phase === "recording" && <span aria-hidden="true" className="mx-1 size-3 shrink-0 animate-pulse rounded-full bg-white" />}
+      {(phase === "opening" || phase === "writing") && <Spinner />}
+      <span>{LABELS[phase]}</span>
+      {phase === "recording" && <span aria-hidden="true" className="whitespace-nowrap tabular-nums">0:{String(seconds).padStart(2, "0")}</span>}
     </Button>
   );
 }

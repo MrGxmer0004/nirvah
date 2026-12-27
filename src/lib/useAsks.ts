@@ -36,7 +36,9 @@ export function useAsks(ownerKey: string | null, onHome: boolean) {
   const replace = (changed: OwnerAsk) =>
     setState((current) => ({ ...current, asks: current.asks.map((ask) => (ask.id === changed.id ? changed : ask)) }));
 
-  return { ...state, asks: ownerKey ? state.asks : [], check, replace };
+  // True until the first answer, so the home screen does not jump when the asks arrive.
+  const checking = ownerKey !== null && state.now === 0 && !state.failed;
+  return { ...state, asks: ownerKey ? state.asks : [], checking, check, replace };
 }
 
 type Answer =

@@ -7,7 +7,11 @@ import { forgetSent, useAskCodeOf } from "@/lib/askerMemory";
 import { askerText, type AskerText } from "@/lib/askerText";
 import { dayAndTime } from "@/lib/indiaTime";
 import type { StatusView } from "@/lib/store";
-import { Accented, Button, Card, Problem, buttonStyles, quoteStyle, titleStyle } from "./ui";
+import { CalendarIcon, ClockIcon, MinusIcon, PauseIcon, PlayIcon, Spinner } from "./icons";
+import { Accented, BigTick, Button, Card, Problem, RoundIcon, Screen, buttonStyles, quoteStyle, titleStyle } from "./ui";
+
+/** Keeps a day and its month on one line: "28 December". */
+const together = (line: string) => line.replace(/(\d) (?=\p{L})/gu, "$1\u00a0");
 
 /** What the asker sees at /s/[statusCode]. */
 export function StatusCard({ statusCode, view }: { statusCode: string; view: StatusView }) {
@@ -33,17 +37,37 @@ export function StatusCard({ statusCode, view }: { statusCode: string; view: Sta
     done: words.done,
   }[status];
 
+  const sign = {
+    new: <RoundIcon look="soft"><ClockIcon /></RoundIcon>,
+    promised: <RoundIcon look="strong"><CalendarIcon /></RoundIcon>,
+    declined: <RoundIcon look="calm"><MinusIcon /></RoundIcon>,
+    done: <BigTick />,
+  }[status];
+  // Once it is done, what they came to read is the reply.
+  const replyFirst = status === "done" && replyText;
+
   return (
-    <Card lang={words.lang} className="flex flex-col gap-5">
-      <h1 role="status" className={titleStyle}><Accented text={line} accent={status === "promised" && promisedAt ? dayAndTime(promisedAt) : ""} /></h1>
-      {replyText && <p className={`${quoteStyle} whitespace-pre-wrap`}>{replyText}</p>}
-      {status === "done" && replyText && <PlayReply statusCode={statusCode} words={words} />}
-      {status === "done" && askCode && (
-        <a className={buttonStyles.second} href={`/ask/${askCode}`} onClick={() => forgetSent(askCode)}>
+    <Screen
+      lang={words.lang}
+      buttons={status === "done" && askCode && (
+        <a className={`${buttonStyles.second} wrap-anywhere`} href={`/ask/${askCode}`} onClick={() => forgetSent(askCode)}>
           {words.another(owner)}
         </a>
       )}
-    </Card>
+    >
+      <Card className="flex flex-col gap-4 text-center">
+        {sign}
+        <h1 role="status" className={replyFirst ? "text-xl font-medium text-accent" : titleStyle}>
+          <Accented text={together(line)} accent={status === "promised" && promisedAt ? together(dayAndTime(promisedAt)) : ""} />
+        </h1>
+        {replyText && (
+          <p className={`${replyFirst ? "font-serif text-[2rem] leading-tight break-words [&:not(:lang(en))]:text-[1.625rem] [&:not(:lang(en))]:leading-snug" : quoteStyle} whitespace-pre-wrap`}>
+            {replyText}
+          </p>
+        )}
+        {replyFirst && <PlayReply statusCode={statusCode} words={words} />}
+      </Card>
+    </Screen>
   );
 }
 
@@ -80,7 +104,7 @@ function PlayReply({ statusCode, words }: { statusCode: string; words: AskerText
     <>
       <audio ref={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
       <Button look="main" disabled={working} onClick={toggle}>
-        {!working && <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>}
+        {working ? <Spinner /> : playing ? <PauseIcon /> : <PlayIcon />}
         {working ? words.makingVoice : playing ? words.pause : words.play}
       </Button>
       {problem && <Problem>{problem}</Problem>}

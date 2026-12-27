@@ -7,10 +7,11 @@ import { ShareLink } from "@/components/ShareLink";
 import { SuggestedTime, type Suggestion } from "@/components/SuggestedTime";
 import { CheckScreen } from "@/components/CheckScreen";
 import { TaskScreen } from "@/components/TaskScreen";
-import { Accented, Button, Label, Problem, titleStyle } from "@/components/ui";
+import { ArrowLeftIcon, ArrowRightIcon, ClockIcon, PlusIcon, TickIcon } from "@/components/icons";
+import { Accented, Button, Grey, Label, Problem, titleStyle } from "@/components/ui";
 import { post } from "@/lib/api";
 import { APP_NAME } from "@/lib/config";
-import { dayAndTime, fromIndia, inDays } from "@/lib/indiaTime";
+import { fromIndia, inDays, shortDayAndTime } from "@/lib/indiaTime";
 import { useOwner } from "@/lib/ownerStore";
 import { useAsks } from "@/lib/useAsks";
 import { addTask, changeTask, openTask, removeTask, useOpenTaskId, useTasks } from "@/lib/taskStore";
@@ -50,7 +51,12 @@ export default function Home() {
   const [timing, setTiming] = useState<(Suggestion & { taskId: string }) | null>(null);
   const task = tasks.find((one) => one.id === openId);
   const { ownerKey } = useOwner();
-  const { asks, now, failed, check, replace } = useAsks(ownerKey, !task);
+  const { asks, now, failed, checking, check, replace } = useAsks(ownerKey, !task);
+  // A link made just now has no asks to wait for.
+  const [newLink, setNewLink] = useState(false);
+  const loading = checking && !newLink;
+  // The box closes while something is waiting, but never once the user has started on it.
+  const [adding, setAdding] = useState(false);
 
   const newAsks = asks.filter((ask) => ask.status === "new");
   const openTasks = tasks.filter((one) => taskState(one) !== "closed");
@@ -58,6 +64,8 @@ export default function Home() {
     ...newAsks.map((ask) => ask.from.name),
     ...openTasks.flatMap((one) => one.understood.askedBy?.name ?? []),
   ]);
+
+  const boxOpen = !waiting || adding || draftText.trim() !== "";
 
   async function findTime({ id, understood }: SavedTask) {
     setWorking(true);
@@ -75,13 +83,19 @@ export default function Home() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6">
       <header className="flex min-h-12 items-center justify-between">
+        {task && taskState(task) !== "closed" && <Button className="px-4!" onClick={() => openTask("")}><ArrowLeftIcon />All tasks</Button>}
         <p className="font-serif text-3xl tracking-tight">{APP_NAME}</p>
-        {task && <Button look="quiet" className="-mr-5" onClick={() => openTask("")}>All tasks</Button>}
       </header>
-      <main className="flex flex-col gap-8">
+      <main className="flex flex-1 flex-col gap-8">
         {!task && (
           <>
-            {waiting && <h1 className={titleStyle}><Accented text={waiting} accent="waiting on you" /></h1>}
+            {loading && (
+              <div role="status" aria-label="Checking for new asks" className="flex flex-col gap-6">
+                <Grey className="h-11 w-4/5" />
+                <Grey className="h-80 w-full" />
+              </div>
+            )}
+            {!loading && waiting && <h1 className={titleStyle}><Accented text={waiting} accent="waiting on you" /></h1>}
             {newAsks.length > 0 && (
               <section className="flex flex-col gap-3">
                 <Label>New asks</Label>
@@ -94,18 +108,31 @@ export default function Home() {
                 <Button onClick={check}>Try again</Button>
               </div>
             )}
-            <ShareLink />
-            <AskScreen
-              initialText={draftText}
-              onUnderstood={(transcript, understood) => {
-                const created = newTask(transcript, understood);
-                addTask(created);
-                setDraftText("");
-                setCheckingId(created.id);
-                openTask(created.id);
-              }}
-            />
             <TaskList title="Still open" tasks={openTasks} />
+            {!loading && (
+              <div className={`flex flex-col ${boxOpen ? "gap-8" : "gap-3"}`}>
+                {boxOpen ? (
+                  <div onFocusCapture={() => setAdding(true)} onPointerDownCapture={() => setAdding(true)}>
+                    <AskScreen
+                      big={!waiting}
+                      text={draftText}
+                      onText={setDraftText}
+                      onUnderstood={(transcript, understood) => {
+                        const created = newTask(transcript, understood);
+                        addTask(created);
+                        setDraftText("");
+                        setAdding(false);
+                        setCheckingId(created.id);
+                        openTask(created.id);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <Button className="w-full" onClick={() => setAdding(true)}><PlusIcon />Add something yourself</Button>
+                )}
+                <ShareLink intro={!waiting} onMade={() => setNewLink(true)} />
+              </div>
+            )}
             <TaskList title="Finished" tasks={tasks.filter((one) => taskState(one) === "closed")} />
           </>
         )}
@@ -149,13 +176,25 @@ function TaskList({ title, tasks }: { title: string; tasks: SavedTask[] }) {
             <button
               type="button"
               onClick={() => openTask(task.id)}
-              className="min-h-12 w-full rounded-box border border-line bg-card px-4 py-3 text-left"
+              className={`flex min-h-12 w-full items-center gap-3 rounded-box border border-line px-4 py-3 text-left transition duration-100 active:scale-[0.98] active:bg-accent-soft motion-reduce:active:scale-100 ${task.closedAt ? "text-soft" : "bg-card"}`}
             >
-              <span className="block font-medium break-words">
-                {task.understood.askedBy?.name}: {task.understood.summary}
+              <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+                <span className="w-full break-words">
+                  <span className={task.closedAt ? "block font-medium" : "block text-xl leading-snug font-bold"}>{task.understood.askedBy?.name}</span>
+                  {task.understood.summary}
+                </span>
+                {task.promisedAt && !task.closedAt && (
+                  <span className="flex gap-2 text-soft [&>svg]:mt-0.5"><ClockIcon />By {shortDayAndTime(task.promisedAt)}</span>
+                )}
+                {task.closedAt ? (
+                  <span className="flex gap-2 text-good [&>svg]:mt-0.5"><TickIcon />{statusOf(task)}</span>
+                ) : (
+                  <span className={`rounded-box px-2.5 py-0.5 ${mustCheckFirst(task) ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent"}`}>
+                    {statusOf(task)}
+                  </span>
+                )}
               </span>
-              {task.promisedAt && !task.closedAt && <span className="block">By {dayAndTime(task.promisedAt)}</span>}
-              <span className="block text-soft">{statusOf(task)}</span>
+              <span className={task.closedAt ? "" : "text-accent"}><ArrowRightIcon /></span>
             </button>
           </li>
         ))}

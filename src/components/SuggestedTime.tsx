@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { dayAndTime } from "@/lib/indiaTime";
 import { TimePicker } from "./TimePicker";
-import { Button, Card, quoteStyle, titleStyle } from "./ui";
+import { CalendarIcon, TickIcon } from "./icons";
+import { Button, Card, Screen, Tile, quoteStyle, titleStyle } from "./ui";
 
 export interface Suggestion { at: string; reason: string; now: number }
 
@@ -19,25 +20,29 @@ export function SuggestedTime({
 }) {
   const [changing, setChanging] = useState(false);
   return (
-    <div className="flex flex-col gap-4">
+    <Screen
+      buttons={!changing && (
+        <>
+          <Button look="main" onClick={() => onPick(suggestion.at)}><TickIcon />OK</Button>
+          <Button onClick={() => setChanging(true)}>Change</Button>
+        </>
+      )}
+    >
       <h1 className={titleStyle}>When will you do it?</h1>
       <Card className="flex flex-col gap-4">
         {dueSpoken && <p className="text-soft">They said: {dueSpoken}</p>}
         {changing ? (
           <TimePicker label="Pick a time" start={suggestion.at} now={suggestion.now} onPick={onPick} onCancel={() => setChanging(false)} />
         ) : (
-          <>
-            <div>
+          <div className="flex gap-4">
+            <Tile><CalendarIcon /></Tile>
+            <div className="min-w-0">
               <p className={quoteStyle}>{dayAndTime(suggestion.at)}</p>
               <p className="text-soft">{suggestion.reason}</p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Button onClick={() => setChanging(true)}>Change</Button>
-              <Button look="main" onClick={() => onPick(suggestion.at)}>OK</Button>
-            </div>
-          </>
+          </div>
         )}
       </Card>
-    </div>
+    </Screen>
   );
 }

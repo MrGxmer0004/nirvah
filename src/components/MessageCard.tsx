@@ -4,7 +4,8 @@ import { useState } from "react";
 import { buildSmsLink } from "@/lib/sms";
 import type { SavedStep, StepAction } from "@/lib/tasks";
 import { SentQuestion } from "./SentQuestion";
-import { Button, Card, buttonStyles, fieldStyle } from "./ui";
+import { CopyIcon, MessageIcon, TickIcon } from "./icons";
+import { Button, Card, Tile, buttonStyles, fieldStyle } from "./ui";
 
 export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (action: StepAction) => void }) {
   const [editing, setEditing] = useState(false);
@@ -38,16 +39,19 @@ export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (ac
 
   return (
     <Card aria-label={`Message to ${step.to}`} className="flex flex-col gap-4">
-      <div>
-        <h2 className="font-serif text-[1.75rem] leading-tight">To {step.to}</h2>
-        {step.phone && <p className="text-soft">{step.phone}</p>}
+      <div className="flex items-center gap-3">
+        <Tile><MessageIcon /></Tile>
+        <div className="min-w-0">
+          <h2 className="font-serif text-[1.75rem] leading-tight break-words">To {step.to}</h2>
+          {step.phone && <p className="text-soft">{step.phone}</p>}
+        </div>
       </div>
       <p className="whitespace-pre-wrap" lang="hi-Latn">{step.text}</p>
 
       {step.state === "draft" && (
         <div className="grid grid-cols-2 gap-3">
           <Button onClick={() => setEditing(true)}>Edit</Button>
-          <Button look="main" onClick={() => onAction({ type: "approve" })}>Approve</Button>
+          <Button look="main" className="px-3!" onClick={() => onAction({ type: "approve" })}><TickIcon />Approve</Button>
         </div>
       )}
 
@@ -55,11 +59,11 @@ export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (ac
         <>
           <p className="text-good">Approved. It goes out only when you press send.</p>
           <a className={buttonStyles.main} href={buildSmsLink(step.phone, step.text)} onClick={() => setAsking(true)}>
-            Send
+            <MessageIcon />Send
           </a>
           <div className="grid grid-cols-2 gap-3">
             <Button onClick={() => setEditing(true)}>Edit</Button>
-            <Button onClick={copy}>Copy</Button>
+            <Button onClick={copy}><CopyIcon />Copy</Button>
           </div>
         </>
       )}
@@ -86,7 +90,7 @@ export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (ac
       )}
 
       {step.state === "confirmed" && (
-        <p className="rounded-box bg-good-soft px-4 py-3 text-good">{step.to} said yes.</p>
+        <p className="flex gap-2 rounded-box bg-good-soft px-4 py-3 text-good [&>svg]:mt-0.5"><TickIcon />{step.to} said yes.</p>
       )}
 
       {step.state === "declined" && (

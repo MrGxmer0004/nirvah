@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AskerPage, orProblem } from "@/components/AskerPage";
+import { AskerPage, StatusLoading, orProblem } from "@/components/AskerPage";
 import { StatusCard } from "@/components/StatusCard";
 import { readStatus } from "@/lib/store";
 
@@ -7,7 +7,7 @@ import { readStatus } from "@/lib/store";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 export default function Page({ params }: PageProps<"/s/[statusCode]">) {
-  return <AskerPage>{params.then(({ statusCode }) => <Status statusCode={statusCode} />)}</AskerPage>;
+  return <AskerPage loading={<StatusLoading />}>{params.then(({ statusCode }) => <Status statusCode={statusCode} />)}</AskerPage>;
 }
 
 async function Status({ statusCode }: { statusCode: string }) {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { post, problemText } from "@/lib/api";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { confirmedFacts, type SavedTask } from "@/lib/tasks";
+import { Spinner } from "./icons";
 import { ReplyCard } from "./ReplyCard";
 import { SendReply } from "./SendReply";
 import { Button, Problem, fieldStyle, quoteStyle, titleStyle } from "./ui";
@@ -54,7 +55,7 @@ export function TellScreen({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="fade-in flex flex-col gap-4">
       <h1 className={titleStyle}>Tell {asker.name}</h1>
       {/* Someone who sent an ask has already chosen their language. */}
       {!task.askId && (
@@ -95,7 +96,7 @@ export function TellScreen({
         <>
           {task.replyText && <p className={quoteStyle}>{task.replyText}</p>}
           <Button look="main" onClick={make} disabled={working}>
-            {working ? "Making the voice reply…" : "Make the voice reply"}
+            {working ? <><Spinner />Making the voice reply…</> : "Make the voice reply"}
           </Button>
         </>
       )}

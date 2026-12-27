@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { PauseIcon, PlayIcon } from "./icons";
 import { Button, Card, quoteStyle } from "./ui";
 
 export function ReplyCard({
@@ -45,7 +46,7 @@ export function ReplyCard({
             onError={() => setBroken(true)}
           />
           <Button look="main" className="min-h-16 text-xl" onClick={toggle}>
-            <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
+            {playing ? <PauseIcon /> : <PlayIcon />}
             {playing ? "Pause" : `Play it to ${name}`}
           </Button>
         </>

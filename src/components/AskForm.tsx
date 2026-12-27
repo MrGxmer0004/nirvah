@@ -9,10 +9,21 @@ import { dayAndTime, endOfDay, endOfWeek, inDays, indiaDay } from "@/lib/indiaTi
 import { buildSmsLink } from "@/lib/sms";
 import type { Relation } from "@/lib/types";
 import { HoldToSpeak } from "./HoldToSpeak";
-import { Accented, Button, Card, Choices, Problem, buttonStyles, fieldStyle, titleStyle } from "./ui";
+import { ArrowRightIcon, ClockIcon, CopyIcon, GlobeIcon, MessageIcon, Spinner, TickIcon } from "./icons";
+import { Accented, BigTick, Button, Card, Choices, Problem, SafeNote, Screen, buttonStyles, fieldStyle, titleStyle } from "./ui";
 
 const MAX_TEXT = 500;
 type When = "today" | "tomorrow" | "thisWeek" | "pickDay" | "noHurry";
+
+type Field = "ask" | "mic" | "when" | "day" | "name" | "relation" | "send";
+
+/** Brings the first missing answer into view, ready to be filled in. */
+function goTo(field: Field) {
+  const answer = document.getElementById(field);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  answer?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+  answer?.focus({ preventScroll: true });
+}
 
 /** Null for "No hurry", undefined while there is no answer yet. */
 function timeOf(when: When | null, day: string, now: number): string | null | undefined {
@@ -45,7 +56,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
   const [relation, setRelation] = useState<Relation | null>(null);
   const [tellMe, setTellMe] = useState(true);
   const [working, setWorking] = useState(false);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<{ field: Field; text: string } | null>(null);
   const words = askerText(language);
 
   if (sent) return <SentAsk askCode={askCode} owner={owner} sent={sent} language={language} />;
@@ -54,19 +65,23 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
     setWhen(nextWhen);
     setDay(nextDay);
     setChosen(choiceNow(nextWhen, nextDay));
-    setProblem("");
+    setProblem(null);
   }
 
   async function send() {
     if (working) return;
     const { at: suggestedAt, passed } = choiceNow(when, day);
-    if (!text.trim()) return setProblem(words.needText);
-    if (suggestedAt === undefined) return setProblem(words.needWhen);
-    if (passed) return setProblem(words.dayPassed);
-    if (!name.trim()) return setProblem(words.needName);
-    if (!relation) return setProblem(words.needRelation(owner));
+    const missing = (field: Field, text: string) => {
+      setProblem({ field, text });
+      goTo(field);
+    };
+    if (!text.trim()) return missing("ask", words.needText);
+    if (suggestedAt === undefined) return missing(when === "pickDay" ? "day" : "when", words.needWhen);
+    if (passed) return missing(when === "pickDay" ? "day" : "when", words.dayPassed);
+    if (!name.trim()) return missing("name", words.needName);
+    if (!relation) return missing("relation", words.needRelation(owner));
     setWorking(true);
-    setProblem("");
+    setProblem(null);
     try {
       const { statusCode } = await post<{ statusCode: string }>("/api/asks", {
         askCode, from: { name: name.trim(), relation }, language, text, suggestedAt, tellMe,
@@ -76,28 +91,35 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
       setWhen(null);
       window.scrollTo(0, 0);
     } catch (error) {
-      setProblem(problemText(error));
+      setProblem({ field: "send", text: problemText(error) });
     } finally {
       setWorking(false);
     }
   }
 
+  /** The message beside the answer it is about. */
+  const at = (field: Field) => (problem?.field === field ? problem.text : undefined);
+  const marked = (field: Field) => ({ "aria-invalid": at(field) !== undefined, "aria-describedby": at(field) && `${field}-problem` });
+
   return (
     <form
       noValidate
       lang={words.lang}
-      className="flex flex-col gap-6"
+      className="fade-in flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         send();
       }}
     >
       <label className="flex items-center justify-between gap-3">
-        <span className="text-soft">{words.language}</span>
+        <span className="flex items-center gap-2 text-soft"><GlobeIcon />{words.language}</span>
         <select
-          className={`${fieldStyle} min-h-12 w-auto!`}
+          className={`${fieldStyle} min-h-12 w-auto! min-w-0`}
           value={language}
-          onChange={(event) => setLanguage(event.target.value as AskLanguage)}
+          onChange={(event) => {
+            setLanguage(event.target.value as AskLanguage);
+            setProblem(null);
+          }}
         >
           {Object.entries(LANGUAGE_NAMES).map(([code, label]) => (
             <option key={code} value={code} lang={code}>{label}</option>
@@ -105,10 +127,11 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
         </select>
       </label>
 
-      <div className="flex flex-col gap-3">
-        <h1 className={titleStyle}>
-          <label htmlFor="ask"><Accented text={words.what(owner)} accent={owner} /></label>
-        </h1>
+      <h1 className={titleStyle}>
+        <label htmlFor="ask"><Accented text={words.what(owner)} accent={owner} /></label>
+      </h1>
+
+      <Card className="flex flex-col gap-4">
         <textarea
           id="ask"
           className={`${fieldStyle} min-h-32 resize-none`}
@@ -116,65 +139,95 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
           value={text}
           maxLength={MAX_TEXT}
           disabled={working}
-          onChange={(event) => setText(event.target.value)}
+          {...marked("ask")}
+          onChange={(event) => {
+            setText(event.target.value);
+            setProblem(null);
+          }}
         />
+        {at("ask") && <Problem id="ask-problem">{at("ask")}</Problem>}
         <HoldToSpeak
           disabled={working}
-          onProblem={setProblem}
-          onText={(spoken) => setText((typed) => (typed.trim() ? `${typed.trim()} ${spoken}` : spoken).slice(0, MAX_TEXT))}
+          onProblem={(message) => setProblem(message ? { field: "mic", text: message } : null)}
+          onText={(spoken) => {
+            setText((typed) => (typed.trim() ? `${typed.trim()} ${spoken}` : spoken).slice(0, MAX_TEXT));
+            setProblem(null);
+          }}
         />
-      </div>
+        {at("mic") && <Problem>{at("mic")}</Problem>}
 
-      <div className="flex flex-col gap-3">
+        <div className="mt-2 flex flex-col gap-3 border-t border-line pt-5">
+          <Choices
+            legend={words.when}
+            name="when"
+            options={[["today", words.today], ["tomorrow", words.tomorrow], ["thisWeek", words.thisWeek], ["pickDay", words.pickDay], ["noHurry", words.noHurry]]}
+            value={when}
+            problem={at("when")}
+            onChoose={(next) => choose(next, day)}
+          />
+          {when === "pickDay" && (
+            <label className="flex flex-col gap-1">
+              <span className="font-medium">{words.day}</span>
+              <input
+                type="date"
+                id="day"
+                className={`${fieldStyle} min-h-12 min-w-0 appearance-none`}
+                value={day}
+                min={chosen?.today}
+                {...marked("day")}
+                onChange={(event) => choose("pickDay", event.target.value)}
+              />
+            </label>
+          )}
+          {at("day") && <Problem id="day-problem">{at("day")}</Problem>}
+          {when && chosen?.at && !chosen.passed && (
+            <p className="flex gap-2 text-soft [&>svg]:mt-0.5" role="status"><ClockIcon />{words.by(dayAndTime(chosen.at))}</p>
+          )}
+        </div>
+      </Card>
+
+      <Card className="flex flex-col gap-6">
+        <label className="flex flex-col gap-2">
+          <span className="font-serif text-[1.75rem] leading-tight">{words.name}</span>
+          <input
+            id="name"
+            className={fieldStyle}
+            value={name}
+            maxLength={60}
+            autoComplete="name"
+            {...marked("name")}
+            onChange={(event) => {
+              setName(event.target.value);
+              setProblem(null);
+            }}
+          />
+          {at("name") && <Problem id="name-problem">{at("name")}</Problem>}
+        </label>
+
         <Choices
-          legend={words.when}
-          name="when"
-          options={[["today", words.today], ["tomorrow", words.tomorrow], ["thisWeek", words.thisWeek], ["pickDay", words.pickDay], ["noHurry", words.noHurry]]}
-          value={when}
-          onChoose={(next) => choose(next, day)}
+          legend={words.relation(owner)}
+          name="relation"
+          options={[["parent", words.parent], ["family", words.family], ["friend", words.friend], ["other", words.other]]}
+          value={relation}
+          problem={at("relation")}
+          onChoose={(next) => {
+            setRelation(next);
+            setProblem(null);
+          }}
         />
-        {when === "pickDay" && (
-          <label className="flex flex-col gap-1">
-            <span className="font-medium">{words.day}</span>
-            <input
-              type="date"
-              className={`${fieldStyle} min-h-12 min-w-0 appearance-none`}
-              value={day}
-              min={chosen?.today}
-              onChange={(event) => choose("pickDay", event.target.value)}
-            />
-          </label>
-        )}
-        {when && chosen?.at && !chosen.passed && <p className="text-soft" role="status">{words.by(dayAndTime(chosen.at))}</p>}
-      </div>
+      </Card>
 
-      <label className="flex flex-col gap-1">
-        <span className="font-serif text-[1.75rem] leading-tight">{words.name}</span>
-        <input
-          className={fieldStyle}
-          value={name}
-          maxLength={60}
-          autoComplete="name"
-          onChange={(event) => setName(event.target.value)}
-        />
-      </label>
-
-      <Choices
-        legend={words.relation(owner)}
-        name="relation"
-        options={[["parent", words.parent], ["family", words.family], ["friend", words.friend], ["other", words.other]]}
-        value={relation}
-        onChoose={setRelation}
-      />
-
-      <label className="flex min-h-12 items-center gap-3">
-        <input type="checkbox" className="size-6 accent-accent" checked={tellMe} onChange={(event) => setTellMe(event.target.checked)} />
-        <span>{words.tellMe}</span>
-      </label>
-
-      {problem && <Problem>{problem}</Problem>}
-      <Button type="submit" look="main" disabled={working}>{working ? words.sending : words.send}</Button>
-      <p className="text-soft">{words.safe}</p>
+      <Card className="flex flex-col gap-4">
+        <label className="flex min-h-12 items-center gap-3">
+          <input type="checkbox" className="size-6 shrink-0 accent-accent" checked={tellMe} onChange={(event) => setTellMe(event.target.checked)} />
+          <span>{words.tellMe}</span>
+        </label>
+        <SafeNote>{words.safe}</SafeNote>
+        {at("send") && <Problem>{at("send")}</Problem>}
+        <Button type="submit" look="main" disabled={working}>
+          {working ? <><Spinner />{words.sending}</> : <>{words.send}<ArrowRightIcon /></>}
+        </Button>
+      </Card>
     </form>
   );
 }
@@ -199,15 +252,22 @@ function SentAsk({ askCode, owner, sent, language }: {
   }
 
   return (
-    <div lang={words.lang} className="flex flex-col gap-6">
-      <h1 role="status" className={titleStyle}><Accented text={words.sent(owner)} accent={owner} /></h1>
-      <Card className="flex flex-col gap-4">
+    <Screen
+      lang={words.lang}
+      buttons={
+        <>
+          <a className={buttonStyles.main} href={path}>{words.openPage}<ArrowRightIcon /></a>
+          <Button onClick={copy}>{copied ? <><TickIcon />{words.copied}</> : <><CopyIcon />{words.copy}</>}</Button>
+          <a className={`${buttonStyles.second} wrap-anywhere`} href={buildSmsLink("", words.smsText(owner, sent.text))}><MessageIcon />{words.sms(owner)}</a>
+          <Button look="quiet" className="wrap-anywhere" onClick={() => forgetSent(askCode)}>{words.another(owner)}</Button>
+        </>
+      }
+    >
+      <Card className="flex flex-col gap-4 text-center">
+        <BigTick />
+        <h1 role="status" className={titleStyle}><Accented text={words.sent(owner)} accent={owner} /></h1>
         <p>{words.sentPage}</p>
-        <a className={buttonStyles.main} href={path}>{words.openPage}</a>
-        <Button onClick={copy}>{copied ? words.copied : words.copy}</Button>
       </Card>
-      <a className={buttonStyles.second} href={buildSmsLink("", words.smsText(owner, sent.text))}>{words.sms(owner)}</a>
-      <Button look="quiet" onClick={() => forgetSent(askCode)}>{words.another(owner)}</Button>
-    </div>
+    </Screen>
   );
 }
