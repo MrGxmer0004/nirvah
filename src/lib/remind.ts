@@ -4,7 +4,7 @@ import { ApiError, post, problemText } from "./api";
 import { readStored, writeStored } from "./browserStore";
 import type { Mood } from "./reminders";
 import { changeTask, readTasks } from "./taskStore";
-import { topicOf, type SavedTask } from "./tasks";
+import { taskState, topicOf, type SavedTask } from "./tasks";
 
 // Phone alerts for a task. Nothing here asks for permission or saves anything before a tap on "Remind me".
 
@@ -35,7 +35,7 @@ const details = (task: SavedTask, mood: MoodChoice) => ({
 
 /** Changes whenever the task does. The reply text is left out: writing it is not a step forward. */
 const versionOf = (task: SavedTask, mood: MoodChoice) =>
-  JSON.stringify([details(task, mood), task.doneByUser ?? false, task.steps.map(({ to, text, state }) => [to, text, state])]);
+  JSON.stringify([details(task, mood), task.steps.map(({ to, text, state }) => [to, text, state])]);
 
 const setRemind = (id: string, remind: SavedTask["remind"]) => changeTask(id, (task) => ({ ...task, remind }));
 const act = <T>(id: string, body: object) => post<T>(`/api/reminders/${id}`, { ...body, phoneKey: phoneKey() });
@@ -97,7 +97,8 @@ async function sync() {
     try {
       if (Date.now() - Date.parse(since) > KEEP_MS) {
         setRemind(task.id, undefined);
-      } else if (task.closedAt || task.understood.sensitive) {
+      } else if (["ready_to_tell", "closed"].includes(taskState(task)) || task.understood.sensitive) {
+        // Once it is done, "do this" is no longer true, even before they have been told.
         await act(task.id, { action: "stop" });
         setRemind(task.id, undefined);
       } else if (versionOf(task, mood) !== version) {

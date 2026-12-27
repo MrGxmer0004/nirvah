@@ -12,14 +12,22 @@ const NOW = new Date("2026-12-27T15:00:00Z"); // 8:30 PM in India
 const KINDS: ReminderKind[] = ["evening", "promised_day"];
 const task = (changes: Partial<ReminderTask> = {}): ReminderTask => ({
   id: "a", name: "Mummy", summary: "Collect the glasses from the shop", promisedAt: "2026-12-27T12:30:00Z",
-  mood: "surprise", sentCount: 0, sensitive: false, closed: false, ...changes,
+  mood: "surprise", sentCount: 0, dayAlertFor: null, sensitive: false, done: false, closed: false, ...changes,
 });
 
-// Two reminders, then silence.
+// Two evenings, then silence.
 assert.ok(pickReminder([task({ sentCount: 0 })], "evening", NOW));
 assert.ok(pickReminder([task({ sentCount: 1 })], "evening", NOW));
+assert.equal(pickReminder([task({ sentCount: 2 })], "evening", NOW), null);
+// The promised day gets its alert all the same: one, and another only for a new promised time.
+const DUE = task().promisedAt!;
+assert.ok(pickReminder([task({ sentCount: 2 })], "promised_day", NOW));
+assert.equal(pickReminder([task({ dayAlertFor: DUE })], "promised_day", NOW), null);
+assert.ok(pickReminder([task({ dayAlertFor: "2026-12-26T12:30:00Z" })], "promised_day", NOW), "it was promised for another day before");
+assert.ok(pickReminder([task({ dayAlertFor: DUE, sentCount: 1 })], "evening", NOW), "the evening does not count it");
+assert.deepEqual(pickReminder([task({ dayAlertFor: DUE }), task({ id: "b", name: "Rohan", sentCount: 2 })], "promised_day", NOW)!.taskIds, ["b"]);
 for (const kind of KINDS) {
-  assert.equal(pickReminder([task({ sentCount: 2 })], kind, NOW), null);
+  assert.equal(pickReminder([task({ done: true })], kind, NOW), null, "done, but not told yet");
   assert.equal(pickReminder([task({ closed: true })], kind, NOW), null);
   assert.equal(pickReminder([task({ sensitive: true })], kind, NOW), null);
   assert.equal(pickReminder([], kind, NOW), null);
@@ -36,9 +44,9 @@ assert.ok(pickReminder(five.slice(0, 2), "evening", NOW)!.title.endsWith("Mummy 
 assert.ok(pickReminder([task(), task({ id: "b", name: " mummy" })], "evening", NOW)!.title.toLowerCase().endsWith(": mummy"));
 
 // A sensitive or closed task is never named and never counted.
-const mixed = pickReminder([task(), task({ id: "b", name: "Secret", summary: "Send the OTP", sensitive: true }), task({ id: "c", name: "Old", closed: true })], "evening", NOW)!;
+const mixed = pickReminder([task(), task({ id: "b", name: "Secret", summary: "Send the OTP", sensitive: true }), task({ id: "c", name: "Old", closed: true }), task({ id: "d", name: "Finished", done: true })], "evening", NOW)!;
 assert.deepEqual(mixed.taskIds, ["a"]);
-assert.doesNotMatch(mixed.title + mixed.body, /Secret|OTP|Old|aur \d/);
+assert.doesNotMatch(mixed.title + mixed.body, /Secret|OTP|Old|Finished|aur \d/);
 
 // The promised day is the day in India, on a server that runs on UTC.
 const on = (promisedAt: string | null, now: string) => pickReminder([task({ promisedAt })], "promised_day", new Date(now)) !== null;

@@ -1,7 +1,7 @@
 // Tests for the phone alerts. Everything stays in memory: no real key, no network, no credits.
 //   npx tsx asks-test/reminders.ts
 import assert from "node:assert/strict";
-import { createECDH, randomBytes } from "node:crypto";
+import { createECDH, createHash, randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import https from "node:https";
@@ -93,6 +93,10 @@ async function status(response: Promise<Response>, expected: number) {
 }
 
 const db = globalThis as unknown as { nirvahDatabase?: { setMembers: (key: string) => Promise<string[]>; remove: (keys: string[]) => Promise<void> } };
+const jobKeys = ({ phoneKey }: Phone) => {
+  const hash = createHash("sha256").update(phoneKey).digest("hex");
+  return [`nirvah:job:promised_day:${hash}:${new Date(clock + 5.5 * HOUR).toISOString().slice(0, 10)}`];
+};
 let phone: Phone;
 beforeEach(async () => {
   await db.nirvahDatabase?.remove(["nirvah:phones"]); // the phones of the last test
@@ -101,7 +105,7 @@ beforeEach(async () => {
   phone = newPhone();
 });
 
-test("two reminders, then silence until the task changes", async () => {
+test("two evenings, then silence until the task changes", async () => {
   evening(0);
   await status(on(phone, "a"), 200);
   await ran("evening");
@@ -125,6 +129,36 @@ test("two reminders, then silence until the task changes", async () => {
   morning(4);
   await ran("promised-day");
   assert.equal(got(phone)[0].title, "Aaj ka vaada: Mummy");
+});
+
+test("the promised day always gets its alert, once for each promised time", async () => {
+  evening(0);
+  await status(on(phone, "a"), 200); // for Saturday, day 5
+  for (const day of [0, 1, 2]) {
+    evening(day);
+    await ran("evening");
+  }
+  assert.equal(got(phone).length, 2);
+  morning(5);
+  await ran("promised-day");
+  assert.deepEqual(got(phone).map(({ title }) => title), ["Aaj ka vaada: Mummy"], "though both evenings are used up");
+  // Another mood, or a job that ran again hours later, is not a new promise.
+  await status(change(phone, "a", { mood: "proud" }), 200);
+  await db.nirvahDatabase!.remove(jobKeys(phone));
+  assert.deepEqual(await ran("promised-day"), { sent: 0, failed: 0 });
+  // It did not use up an evening either.
+  for (const day of [5, 6, 7]) {
+    evening(day);
+    await ran("evening");
+  }
+  assert.equal(got(phone).length, 2);
+  await status(change(phone, "a", { promisedAt: "2027-01-13T12:30:00.000Z" }), 200);
+  morning(8);
+  await ran("promised-day");
+  assert.equal(got(phone).length, 0);
+  morning(9);
+  await ran("promised-day");
+  assert.equal(got(phone).length, 1);
 });
 
 test("one alert for many tasks counts for every one of them", async () => {
@@ -224,7 +258,7 @@ test("a sensitive ask never gets a reminder", async () => {
   assert.deepEqual(await ran("evening"), { sent: 0, failed: 0 });
 });
 
-test('"Send me one now" works three times a day, and leaves the two reminders alone', async () => {
+test('"Send me one now" works three times a day, and leaves the two evenings alone', async () => {
   clock = Date.parse("2027-01-04T12:00:00+05:30");
   await status(on(phone, "a"), 200);
   await status(on(phone, "b", { name: "Rohan", promisedAt: "2027-01-04T12:30:00.000Z" }), 200);
@@ -321,10 +355,12 @@ test("bad details are refused, and every key starts with nirvah:", async () => {
     await status(on(phone, "a"), 200);
     await status(send(phone, "a", { action: "now" }), 200);
     await ran("evening");
+    morning(5);
+    await ran("promised-day");
     await status(send(phone, "a", { action: "stop" }), 200);
   } finally {
     shared.nirvahDatabase = real;
   }
-  assert.deepEqual([...new Set(keys.map((key) => key.split(":")[1]))].sort(), ["job", "phone", "phones", "reminder", "reminders", "reminders-sent", "send-now"]);
+  assert.deepEqual([...new Set(keys.map((key) => key.split(":")[1]))].sort(), ["day-alert", "job", "phone", "phones", "reminder", "reminders", "reminders-sent", "send-now"]);
   assert.deepEqual(keys.filter((key) => !key.startsWith("nirvah:") || key.includes(phone.phoneKey)), []);
 });

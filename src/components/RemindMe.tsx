@@ -39,7 +39,7 @@ export function RemindMe({ task }: { task: SavedTask }) {
         <>
           <div>
             <h2 className="flex gap-2 text-xl font-medium [&>svg]:mt-1"><BellIcon />Reminders are on</h2>
-            <p className="text-soft">In the evening, and on the morning of the day you promised. After two, Nirvah stays quiet until something changes.</p>
+            <p className="text-soft">Two evenings at most, until something changes. And once on the morning of the day you promised.</p>
           </div>
           <label className="flex flex-col gap-1">
             <span className="font-medium">Mood</span>

@@ -11,12 +11,14 @@ export interface ReminderTask {
   summary: string;            // what they asked for
   promisedAt: string | null;  // ISO
   mood: Mood | "surprise";
-  sentCount: number;          // reminders since the task last changed
+  sentCount: number;          // evening alerts since the task last changed
+  dayAlertFor: string | null; // the promised time its last promised-day alert was about
   sensitive: boolean;
+  done: boolean;              // finished, but the person who asked has not been told
   closed: boolean;
 }
 
-const MAX_REMINDERS = 2; // then silence, until the task changes
+const MAX_EVENINGS = 2; // then silence in the evening, until the task changes
 const MAX_BODY = 120;
 const MAX_NAME = 24;
 const INDIA_MS = 5.5 * 60 * 60 * 1000; // no summer time
@@ -64,14 +66,20 @@ function whoIsWaiting(tasks: ReminderTask[], max: number): string {
   return rest.length === 0 ? `${first} aur ${second}` : `${first}, ${second} aur ${rest.length} aur`;
 }
 
+/** Two evenings at most. The promised day always gets its one alert, and another only for a new promised time. */
+function isDue(task: ReminderTask, kind: ReminderKind, today: string): boolean {
+  if (task.closed || task.done || task.sensitive) return false;
+  if (kind === "evening") return task.sentCount < MAX_EVENINGS;
+  return dayOf(task.promisedAt) === today && task.dayAlertFor !== task.promisedAt;
+}
+
 /** The one alert to send now, or null. Never more than one, whatever the number of tasks. */
 export function pickReminder(
   tasks: ReminderTask[], kind: ReminderKind, now: Date,
 ): { title: string; body: string; taskIds: string[] } | null {
   const today = indiaDay(now);
   const due = tasks
-    .filter((task) => !task.closed && !task.sensitive && task.sentCount < MAX_REMINDERS)
-    .filter((task) => kind === "evening" || dayOf(task.promisedAt) === today)
+    .filter((task) => isDue(task, kind, today))
     .sort((a, b) => (dayOf(a.promisedAt) ?? "9").localeCompare(dayOf(b.promisedAt) ?? "9") || a.id.localeCompare(b.id));
   if (due.length === 0) return null;
 
