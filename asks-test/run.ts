@@ -16,7 +16,7 @@ import { fullText, shownTopic, splitDate } from "../src/lib/shownTask";
 import { suggestTime } from "../src/lib/suggestTime";
 import { NO_ANSWERS, whatIsMissing, withAnswers } from "../src/lib/clarify";
 import type { Understood } from "../src/lib/types";
-import { onlyToBeTold, tellKind, wholeDue } from "../src/lib/understand";
+import { cleanReminder, onlyToBeTold, tellKind, wholeDue } from "../src/lib/understand";
 import { understandAsk } from "../src/lib/understandAsk";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
@@ -428,10 +428,12 @@ test("a last day stays a last day, and nobody guesses whose thing it is", async 
 test("a reason for a time never counts days or hours, or says before", async () => {
   const realFetch = globalThis.fetch;
   let reason = "";
-  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ slot: 1, reason }) } }] });
+  let slot = 1; // Saturday, 6 PM. The third is Sunday, 10 AM.
+  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ slot, reason }) } }] });
   process.env.SARVAM_API_KEY = "test";
-  const shown = async (said: string) => {
+  const shown = async (said: string, picked = 1) => {
     reason = said;
+    slot = picked;
     return (await suggestTime("Do the thing", null, new Date("2026-12-26T15:00:00+05:30"))).reason;
   };
   try {
@@ -445,14 +447,20 @@ test("a reason for a time never counts days or hours, or says before", async () 
       "That leaves a whole day to spare.",
       "You get 3 hours for it.",
       "A couple of days to sort the photos.",
+      "Most shops close by then.",
     ]) assert.equal(await shown(said), "This time fits the task.", said);
-    for (const said of [
-      "A calm morning to fill the form.",
-      "Sunday morning is a good time to fill forms.",
-      "Most tailors are open by then.",
-      "An easy one to finish this evening.",
-      "The task is for Sunday so this works.",
-    ]) assert.equal(await shown(said), said);
+    // It is also only shown for the day and the part of the day that it is about.
+    for (const [said, right, wrong] of [
+      ["A calm morning to fill the form.", 3, 1],
+      ["Sunday morning is a good time to fill forms.", 3, 1],
+      ["The task is for Sunday so this works.", 3, 1],
+      ["Tomorrow suits this one.", 3, 1],
+      ["An easy one to finish this evening.", 1, 3],
+      ["Most tailors are open by then.", 1, 0],
+    ] as const) {
+      assert.equal(await shown(said, right), said);
+      if (wrong) assert.equal(await shown(said, wrong), "This time fits the task.", said);
+    }
   } finally {
     globalThis.fetch = realFetch;
     delete process.env.SARVAM_API_KEY;
@@ -529,6 +537,14 @@ test("a missing detail is asked for, one at a time, and never called nothing to 
     model({ summary: "Homework" });
     assert.equal((await tell("homework")).missing, "asker");
     assert.equal((await tell("Mummy asked me to do this: homework", "Mummy")).missing, "task");
+    for (const summary of ["Do the task Mummy asked for at 4 PM tomorrow", "Do something for tomorrow", "Do the work by Friday", "Complete the task"]) {
+      model({ summary });
+      assert.equal((await tell("Mummy asked me to do this: kal 4 baje", "Mummy")).missing, "task", summary);
+    }
+    for (const summary of ["Finish the work on Bua's garden gate", "Do the dishes", "Do the homework"]) {
+      model({ summary });
+      assert.equal((await tell("Mummy asked me to do this: kal 4 baje", "Mummy")).summary, summary);
+    }
     model({ hasRequest: false });
     for (const words of ["homework", "kal 4 baje", TANISHQ, "Riya ko bolna hai ki class cancel hai", "रिया को बताना है कि आज class cancel है"]) {
       assert.equal((await tell(words)).missing, "asker", words);
@@ -565,6 +581,22 @@ test("to tell or remind someone, the message is the whole task", async () => {
   const taskOf = async (transcript: string) => newTask(transcript, await read<Understood>(await understand(post({ transcript }))));
   const sendAll = (task: SavedTask) => task.steps.reduce((now, { id }) => updateStep(updateStep(now, id, { type: "approve" }), id, { type: "sent" }), task);
   try {
+    // A reminder is read at the time that was said, so "tomorrow" in it is wrong. Both came from the real Sarvam.
+    const said = (summary: string, dueSpoken: string, text: string) => cleanReminder(text, summary, dueSpoken);
+    const HOMEWORK = "Remind Tanishq to finish his homework at 4 PM tomorrow";
+    for (const [text, right] of [
+      ["Hey Tanishq, a small reminder to complete your homework at 4 PM tomorrow. Theek hai?", "Hey Tanishq, a small reminder to complete your homework. Theek hai?"],
+      ["Mummy ne kaha hai ki tumhara homework 4pm tomorrow tak finish karna hai. Theek hai?", "Mummy ne kaha hai ki tumhara homework finish karna hai. Theek hai?"],
+      ["Hey, Mummy ne bola hai ki tumhara homework abhi baaki hai. Kya tum 4pm tak finish kar loge?", "Hey, Mummy ne bola hai ki tumhara homework yaad dilana hai. Kya tum finish kar loge?"],
+      ["Kal shaam 4 baje tak homework ho jayega?", "Homework ho jayega?"],
+      ["Kal ka homework yaad hai?", "Kal ka homework yaad hai?"],
+    ]) assert.equal(said(HOMEWORK, "at 4pm tomorrow", text), right);
+    // The time of an exam is the news, a last time is worth saying, and other tasks are left alone.
+    const exam = "Kal 9 baje exam hai, yaad hai?";
+    assert.equal(said("Remind Tanishq about the exam at 9 AM tomorrow", "9am tomorrow", exam), exam);
+    assert.equal(said("Remind Tanishq to submit his form by 4 PM", "by 4pm", "4 PM tak form de doge?"), "4 PM tak form de doge?");
+    assert.equal(said("Tell Tanishq the bill is not paid", "", "Bill abhi baki hai."), "Bill abhi baki hai.");
+
     // They asked for it themselves: the message is written to them, and sending it is the end.
     model("Tanishq", "Remind Tanishq to complete his homework", "Tanishq");
     const own = await taskOf("Tanishq asked me to remind him to complete his homework");

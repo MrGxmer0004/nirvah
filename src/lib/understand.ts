@@ -175,6 +175,8 @@ export function onlyToBeTold(name: string, transcript: string): boolean {
   });
 }
 
+const SAYS_NOTHING = /^(do|complete|finish|handle)( (the|a|this|that|some))? (tasks?|things?|work|something|it|this|that|what)( (that )?[\p{L}\p{M}' ]*?(asked|wants|wanted|needs|said)( (for|you|me|to do))*)?( (at |by |before |on |for )?(\d|today|tonight|tomorrow|kal|aaj|(sun|mon|tues|wednes|thurs|fri|satur)day).*)?$/iu;
+
 function checkUnderstood(value: unknown, transcript: string, askedBy: string): Understood {
   if (typeof value !== "object" || value === null) throw unreadable();
   const raw = value as Record<string, unknown>;
@@ -186,9 +188,9 @@ function checkUnderstood(value: unknown, transcript: string, askedBy: string): U
   const person = name ? { name, relation: checkRelation(name, asker?.relation) } : null;
   if (!raw.hasRequest) return askedBy ? { ...NO_REQUEST, hasRequest: true, askedBy: person } : NO_REQUEST;
 
-  // "Homework" alone doesn't say what to do. The app asks.
+  // "Homework" or "Do the task Mummy asked for" doesn't say what to do. The app asks.
   const said = text(raw.summary);
-  const summary = /\s/.test(said) ? said : "";
+  const summary = /\s/.test(said) && !SAYS_NOTHING.test(said) ? said : "";
 
   const blocker = text(raw.blocker) || null;
   const due = wholeDue(romanEnding(text(raw.dueSpoken)), transcript);
@@ -197,7 +199,8 @@ function checkUnderstood(value: unknown, transcript: string, askedBy: string): U
 
   // Someone who asked to be reminded gets the message themselves.
   const askerIsTold = name !== "" && tellKind(summary, [name]) !== undefined;
-  const steps = checkSteps(raw.steps, transcript, askerIsTold ? "" : name, blocker !== null);
+  const steps = checkSteps(raw.steps, transcript, askerIsTold ? "" : name, blocker !== null)
+    .map((step) => ({ ...step, text: cleanReminder(step.text, summary, due) }));
   const tell = tellKind(summary, steps.map(({ to }) => to));
   const mentioned = person ? [] : steps.map(({ to }) => to).filter((to) => !IS_SHOP.test(to));
   return {
@@ -227,6 +230,27 @@ function namesRecipient({ to, text: message }: DraftStep): boolean {
   if (new RegExp(`(?<![\\p{L}\\p{M}])${escaped}(?![\\p{L}\\p{M}])`, "iu").test(body)) return true;
   const sound = skeleton(name);
   return sound.length > 1 && body.split(/[^\p{L}\p{M}]+/u).some((word) => NOT_ROMAN.test(word) && skeleton(word) === sound);
+}
+
+const TOMORROW = "(?:tomorrow|kal)\\b";
+// "by 4 PM tomorrow", "kal shaam 4 baje tak"
+const SENDING_TIME = new RegExp(
+  `\\s*\\b(?:(?:by|at|before|on)\\s+)?(?:${PART}\\s+)?(?:${CLOCK}|${TOMORROW})(?:\\s+(?:(?:at|by|in the)\\s+)?(?:${PART}|${CLOCK}|${TOMORROW}))*(?:\\s+(?:tak|ko|pe|par|se pehle))?(?![\\p{L}\\p{M}])`, "giu",
+);
+
+/**
+ * "Remind him to finish it at 4 tomorrow" is sent at that time, so the message can't say "4 PM tomorrow".
+ * And nobody said that it is still not done. Asking the model again did not always help, so code takes these out.
+ */
+export function cleanReminder(text: string, summary: string, dueSpoken: string): string {
+  if (!/^remind\s/i.test(summary)) return text;
+  const unsaid = text.replace(/\b(abhi )?(tak )?baa?ki hai\b/gi, "yaad dilana hai");
+  // "Remind him about the exam at 9 tomorrow" is news, and a last time ("by 4") is worth saying.
+  const isWhenToSend = /^remind\s.+?\sto\s/i.test(summary) && dueSpoken && !/\b(by|before|till|until|tak|pehle)\b/i.test(dueSpoken);
+  if (!isWhenToSend) return unsaid;
+  // "Kal ka test" and "tomorrow's test" are what it is about.
+  const cleaned = unsaid.replace(SENDING_TIME, (time, at: number) => (/^('|’|\s+(ka|ki|ke)\b)/i.test(unsaid.slice(at + time.length)) ? time : "")).replace(/\s+([.,?!])/g, "$1").replace(/\s+/g, " ").trim();
+  return cleaned.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 }
 
 /** What the model should put right, in words it can act on. The answer is usable even so. */
@@ -275,7 +299,9 @@ export async function understandRecap(transcript: string, askedBy = ""): Promise
       { role: "assistant", content: JSON.stringify(first.answer) },
       { role: "user", content: `Fix only this and return the whole JSON again:\n- ${first.problems.join("\n- ")}` },
     ]);
-    if (second.understood.hasRequest && second.problems.length <= first.problems.length) return second.understood;
+    // Better words are no use if someone who has to act is left out.
+    const keepsAll = first.understood.steps.every(({ to }) => second.understood.steps.some((step) => step.to === to));
+    if (second.understood.hasRequest && keepsAll && second.problems.length <= first.problems.length) return second.understood;
   } catch (error) {
     console.error("The second try failed, keeping the first answer.", error);
   }

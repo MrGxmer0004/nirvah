@@ -38,8 +38,9 @@ Rules:
 - If what has to be done is to tell, remind or message a person, the task is one "main"
   message to that person, which passes it on, also when this person is the one who
   asked. The summary then starts with "Tell" or "Remind" and their name. The user sends
-  a reminder at the time that was said, so leave that time out of its text. Keep a day
-  that belongs to the news itself, such as the day of an exam.
+  a reminder at the time that was said, so its text never has that time or "tomorrow" in
+  it. It never says whether they have done it already, because the user doesn't know.
+  Keep a day that belongs to the news itself, such as the day of an exam.
 - Before you write to a shop (medical, dukaan, tailor), check what the recap says
   about the thing:
   a) It is already made, repaired or ready. The shop has nothing left to do, so
@@ -62,7 +63,7 @@ Rules:
   recap: what the recap says is with them is "with you" in the text. If the user
   has to get the thing first and pass it on, ask the recipient to give it to the
   user ("mujhe"), not to the person who asked. Do not repeat the recap word for word. Mention the date if one was
-  said. Do not ask for something the recap already answers. If a needed detail is
+  said, unless it is only when to send a reminder. Do not ask for something the recap already answers. If a needed detail is
   missing, ask the recipient for it.
 - The recap may be partly in Devanagari. Write names and dueSpoken in Roman
   letters all the same.
@@ -94,6 +95,9 @@ Example answer: {"hasRequest": true, "askedBy": null, "summary": "Tell Sana the 
 
 Example recap: "Ishita asked me to remind her about her passport form at 5pm tomorrow."
 Example answer: {"hasRequest": true, "askedBy": {"name": "Ishita", "relation": "friend"}, "summary": "Remind Ishita about her passport form at 5 PM tomorrow", "dueSpoken": "at 5pm tomorrow", "blocker": null, "steps": [{"purpose": "main", "to": "Ishita", "text": "Hey, a small reminder about your passport form. Is it done?"}]}
+
+Example recap: "Chachi asked me to remind Omkar to pay the wifi bill at 6pm on Friday."
+Example answer: {"hasRequest": true, "askedBy": {"name": "Chachi", "relation": "family"}, "summary": "Remind Omkar to pay the wifi bill at 6 PM on Friday", "dueSpoken": "at 6pm on Friday", "blocker": null, "steps": [{"purpose": "main", "to": "Omkar", "text": "Hey, Chachi ne yaad dilane ko bola hai. Wifi ka bill bhar doge?"}]}
 
 Example recap: "assignment, Tuesday 6 baje"
 Example answer: {"hasRequest": true, "askedBy": null, "summary": "", "dueSpoken": "Tuesday 6 baje", "blocker": null, "steps": []}`;
