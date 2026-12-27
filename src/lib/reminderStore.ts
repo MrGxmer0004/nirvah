@@ -1,0 +1,136 @@
+// Keeps the tasks a user asked to be reminded of, and sends the alerts. Server only.
+import { indiaDay } from "./indiaTime";
+import type { Alert, PushAddress } from "./push";
+import { pickReminder, type ReminderKind, type ReminderTask } from "./reminders";
+import { DAY_SECONDS, KEEP_SECONDS, StoreError, database, hashOf, looksLikeCode, type Key } from "./store";
+
+const TASKS_A_PHONE = 50;
+const NOW_A_DAY = 3;
+const PHONES_AT_ONCE = 10;
+
+export type Reminder = Pick<ReminderTask, "name" | "summary" | "promisedAt" | "mood">;
+type Send = (address: PushAddress, alert: Alert) => Promise<boolean>;
+
+// A phone is known only by the hash of a random key that stays in its browser.
+const KEYS = {
+  phones: "nirvah:phones" as Key,                                         // set of phones with reminders on
+  phone: (phone: string): Key => `nirvah:phone:${phone}`,                 // PushAddress
+  ids: (phone: string): Key => `nirvah:reminders:${phone}`,               // set of task ids
+  reminder: (phone: string, id: string): Key => `nirvah:reminder:${phone}:${id}`,  // Reminder
+  sent: (phone: string, id: string): Key => `nirvah:reminders-sent:${phone}:${id}`, // alerts since the task last changed
+  now: (phone: string): Key => `nirvah:send-now:${phone}:${indiaDay(Date.now())}`,
+  job: (phone: string, kind: ReminderKind): Key => `nirvah:job:${kind}:${phone}:${indiaDay(Date.now())}`,
+};
+
+const gone = () => new StoreError("Reminders for this task have ended. Turn them on again.", 404);
+
+function phoneOf(phoneKey: string): string {
+  if (!looksLikeCode(phoneKey)) throw gone();
+  return hashOf(phoneKey);
+}
+
+/** Every task this phone is reminded of. The ones that ended after 30 days are cleared away. */
+async function remindersOf(phone: string): Promise<ReminderTask[]> {
+  const ids = await database().setMembers(KEYS.ids(phone));
+  if (ids.length === 0) return [];
+  const [saved, sent] = await Promise.all([
+    database().getAll(ids.map((id) => KEYS.reminder(phone, id))),
+    database().getAll(ids.map((id) => KEYS.sent(phone, id))),
+  ]);
+  const ended = ids.filter((_, index) => !saved[index]);
+  if (ended.length > 0) await database().removeFromSet(KEYS.ids(phone), ended);
+  return ids.flatMap((id, index) => {
+    const json = saved[index];
+    // Only open tasks that are not sensitive are ever saved.
+    return json ? [{ ...(JSON.parse(json) as Reminder), id, sentCount: Number(sent[index] ?? 0), sensitive: false, closed: false }] : [];
+  });
+}
+
+async function forgetPhone(phone: string): Promise<void> {
+  const ids = await database().setMembers(KEYS.ids(phone));
+  await database().remove([KEYS.phone(phone), KEYS.ids(phone), ...ids.flatMap((id) => [KEYS.reminder(phone, id), KEYS.sent(phone, id)])]);
+  await database().removeFromSet(KEYS.phones, [phone]);
+}
+
+/** "Remind me". Everything saved here ends 30 days later. */
+export async function turnOnReminder(phoneKey: string, address: PushAddress, id: string, reminder: Reminder): Promise<void> {
+  const phone = phoneOf(phoneKey);
+  const others = (await remindersOf(phone)).filter((task) => task.id !== id);
+  if (others.length >= TASKS_A_PHONE) throw new StoreError("That is a lot of reminders. Finish a task first.", 429);
+  // The lists come last: a job that runs right now clears an entry that has nothing behind it.
+  await database().set(KEYS.reminder(phone, id), JSON.stringify(reminder), KEEP_SECONDS);
+  await database().set(KEYS.phone(phone), JSON.stringify(address), KEEP_SECONDS);
+  await database().remove([KEYS.sent(phone, id)]);
+  await database().addToSet(KEYS.ids(phone), id, KEEP_SECONDS);
+  await database().addToSet(KEYS.phones, phone, KEEP_SECONDS);
+}
+
+/** The task has changed, so it gets its two reminders again. The 30 days go on. */
+export async function changeReminder(phoneKey: string, id: string, reminder: Reminder): Promise<void> {
+  const phone = phoneOf(phoneKey);
+  if (!(await database().replace(KEYS.reminder(phone, id), JSON.stringify(reminder)))) throw gone();
+  await database().remove([KEYS.sent(phone, id)]);
+}
+
+/** Deletes what was saved for this task, and the phone's address with the last one. */
+export async function stopReminder(phoneKey: string, id: string): Promise<void> {
+  const phone = phoneOf(phoneKey);
+  await database().remove([KEYS.reminder(phone, id), KEYS.sent(phone, id)]);
+  if ((await remindersOf(phone)).length === 0) await forgetPhone(phone);
+}
+
+/** One tap opens the task, or the list when the alert is about several. */
+function alertFor(tasks: ReminderTask[], kind: ReminderKind): { alert: Alert; taskIds: string[] } | null {
+  const picked = pickReminder(tasks, kind, new Date(Date.now()));
+  if (!picked) return null;
+  const { title, body, taskIds } = picked;
+  return { alert: { title, body, url: taskIds.length === 1 ? `/#${taskIds[0]}` : "/" }, taskIds };
+}
+
+/** "Send me one now". Says how many are left today. It was asked for, so it never counts as an ignored reminder. */
+export async function sendOneNow(phoneKey: string, id: string, send: Send): Promise<number> {
+  const phone = phoneOf(phoneKey);
+  const [address, tasks] = await Promise.all([database().get(KEYS.phone(phone)), remindersOf(phone)]);
+  const task = tasks.find((one) => one.id === id);
+  if (!address || !task) throw gone();
+  const used = await database().count(KEYS.now(phone), 2 * DAY_SECONDS);
+  if (used > NOW_A_DAY) throw new StoreError("You have had three today. Try again tomorrow.", 429);
+  const asked = [{ ...task, sentCount: 0 }];
+  const picked = alertFor(asked, "promised_day") ?? alertFor(asked, "evening");
+  if (picked && !(await send(JSON.parse(address) as PushAddress, picked.alert))) {
+    await forgetPhone(phone);
+    throw gone();
+  }
+  return NOW_A_DAY - used;
+}
+
+async function remindPhone(phone: string, kind: ReminderKind, send: Send): Promise<boolean> {
+  const address = await database().get(KEYS.phone(phone));
+  if (!address) {
+    await database().removeFromSet(KEYS.phones, [phone]);
+    return false;
+  }
+  const picked = alertFor(await remindersOf(phone), kind);
+  // Vercel may start the same job twice.
+  if (!picked || (await database().count(KEYS.job(phone, kind), 2 * DAY_SECONDS)) > 1) return false;
+  if (!(await send(JSON.parse(address) as PushAddress, picked.alert))) {
+    await forgetPhone(phone);
+    return false;
+  }
+  await Promise.all(picked.taskIds.map((id) => database().count(KEYS.sent(phone, id), KEEP_SECONDS)));
+  return true;
+}
+
+/** A daily job: at most one alert for each phone. One phone that fails does not stop the rest. */
+export async function runReminders(kind: ReminderKind, send: Send): Promise<{ sent: number; failed: number }> {
+  const phones = await database().setMembers(KEYS.phones);
+  const total = { sent: 0, failed: 0 };
+  for (let start = 0; start < phones.length; start += PHONES_AT_ONCE) {
+    const results = await Promise.allSettled(phones.slice(start, start + PHONES_AT_ONCE).map((phone) => remindPhone(phone, kind, send)));
+    for (const result of results) {
+      if (result.status === "rejected") total.failed += 1;
+      else if (result.value) total.sent += 1;
+    }
+  }
+  return total;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AskScreen } from "@/components/AskScreen";
 import { NewAskCard } from "@/components/NewAskCard";
 import { ShareLink } from "@/components/ShareLink";
@@ -13,6 +13,7 @@ import { post } from "@/lib/api";
 import { APP_NAME } from "@/lib/config";
 import { fromIndia, inDays, shortDayAndTime } from "@/lib/indiaTime";
 import { useOwner } from "@/lib/ownerStore";
+import { syncReminders } from "@/lib/remind";
 import { useAsks } from "@/lib/useAsks";
 import { addTask, changeTask, openTask, removeTask, useOpenTaskId, useTasks } from "@/lib/taskStore";
 import { shownTopic } from "@/lib/shownTask";
@@ -58,6 +59,9 @@ export default function Home() {
   const loading = checking && !newLink;
   // The box closes while something is waiting, but never once the user has started on it.
   const [adding, setAdding] = useState(false);
+
+  // A changed or finished task changes its reminders too. Tasks without reminders never leave the phone.
+  useEffect(() => void syncReminders(), [tasks]);
 
   const newAsks = asks.filter((ask) => ask.status === "new");
   const openTasks = tasks.filter((one) => taskState(one) !== "closed");

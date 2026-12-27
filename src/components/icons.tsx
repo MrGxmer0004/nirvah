@@ -27,6 +27,7 @@ export const CopyIcon = () => <Icon><rect x="8.5" y="8.5" width="12" height="12"
 export const MessageIcon = () => <Icon><path d="M4 4.5h16v12H8L4 20.5zM8 8.75h8M8 12.25h5" /></Icon>;
 export const ClockIcon = () => <Icon><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.25 2" /></Icon>;
 export const CalendarIcon = () => <Icon><rect x="4" y="5.5" width="16" height="15" rx="1.5" /><path d="M4 10h16M8.5 3v4.5M15.5 3v4.5" /></Icon>;
+export const BellIcon = () => <Icon><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4" /></Icon>;
 export const TickIcon = () => <Icon><path d="m5 12.5 4.5 4.5L19 7.5" /></Icon>;
 export const ArrowLeftIcon = () => <Icon><path d="M19.5 12h-15M11 5.5 4.5 12l6.5 6.5" /></Icon>;
 export const ArrowRightIcon = () => <Icon><path d="M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5" /></Icon>;

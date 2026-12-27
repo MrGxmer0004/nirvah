@@ -121,16 +121,21 @@ Open http://localhost:3000 and allow the microphone when the browser asks. You c
 
 To run the 15 test recaps, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable.
 
+Reminders need three more keys. `node scripts/make-keys.mjs` makes them and adds them to `.env.local`. Add the same three in Vercel: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`.
+
 Built with Next.js, TypeScript and Tailwind CSS. The Sarvam key stays on the server.
 
 ## Your data
 
-Tasks you add yourself are saved only in your browser. What people ask you through your link is kept on our server for 30 days, then deleted.
+Tasks you add yourself are saved only in your browser, unless you tap **Remind me** on one. What people ask you through your link is kept on our server for 30 days, then deleted.
+
+**Remind me** saves your phone's alert address, who asked, the task, the time you promised and the mood you picked. This is deleted when the task is finished, or after 30 days. The alert goes to your phone through your browser's own push service, and only your browser can read it. **Add to calendar** makes the file on your phone and sends nothing.
 
 What you say, type or photograph goes to Sarvam to be processed. We never store your recording or your photo. [Sarvam keeps documents and photos for 45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention).
 
 ## What is not done yet
 
+* Phone alerts work on Android. On an iPhone they work only when Nirvah is opened from the home screen. **Add to calendar** is there for every phone.
 * You mark every "yes" by hand.
 * Tasks do not sync between devices.
 * The translated replies have not been read by native speakers yet.

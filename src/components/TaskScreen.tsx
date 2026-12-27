@@ -10,6 +10,7 @@ import { closeTask, markDoneByUser, mustCheckFirst, taskState, topicOf, updateSt
 import { CalendarButton } from "./CalendarButton";
 import { ArrowLeftIcon, ClockIcon, TickIcon } from "./icons";
 import { EditMessage, MessageCard } from "./MessageCard";
+import { RemindMe } from "./RemindMe";
 import { SensitiveAsk } from "./SensitiveAsk";
 import { TellScreen } from "./TellScreen";
 import { TimePicker } from "./TimePicker";
@@ -149,6 +150,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
           onAction={(action) => changeTask(task.id, (current) => updateStep(current, step.id, action))}
         />
       ))}
+      {task.promisedAt && !task.understood.sensitive && <RemindMe task={task} />}
       {task.steps.length === 0 && !adding && (
         <>
           <Card>

@@ -4,8 +4,8 @@ import { Redis } from "@upstash/redis";
 import type { Ask, AskLanguage, AskStatus } from "./asks";
 import { indiaDay } from "./indiaTime";
 
-const DAY_SECONDS = 24 * 60 * 60;
-const KEEP_SECONDS = 30 * DAY_SECONDS;
+export const DAY_SECONDS = 24 * 60 * 60;
+export const KEEP_SECONDS = 30 * DAY_SECONDS;
 const ASKS_A_DAY = 10;
 const VOICE_WAIT_SECONDS = 60;
 
@@ -38,7 +38,7 @@ export type AskAnswer =
 // ---- The two places data can be kept ----
 
 /** The Redis database is shared with another project, so every key says that it is ours. */
-type Key = `nirvah:${string}`;
+export type Key = `nirvah:${string}`;
 
 interface Database {
   get(key: Key): Promise<string | null>;
@@ -52,6 +52,7 @@ interface Database {
   addToSet(key: Key, member: string, seconds: number): Promise<void>;
   removeFromSet(key: Key, members: string[]): Promise<void>;
   setMembers(key: Key): Promise<string[]>;
+  remove(keys: Key[]): Promise<void>;
 }
 
 function redisDatabase(url: string, token: string): Database {
@@ -74,6 +75,7 @@ function redisDatabase(url: string, token: string): Database {
     },
     removeFromSet: async (key, members) => void (await redis.srem(key, ...members)),
     setMembers: (key) => redis.smembers(key),
+    remove: async (keys) => void (await redis.del(...keys)),
   };
 }
 
@@ -112,6 +114,7 @@ function memoryDatabase(): Database {
     },
     removeFromSet: async (key, members) => members.forEach((member) => (live(key)?.value as Set<string> | undefined)?.delete(member)),
     setMembers: async (key) => [...((live(key)?.value as Set<string> | undefined) ?? [])],
+    remove: async (keys) => keys.forEach((key) => entries.delete(key)),
   };
 }
 
@@ -128,7 +131,7 @@ function redisKeys(): { url: string; token: string } | null {
 // Next.js bundles each route on its own, so the shared copy has to live outside this file.
 const shared = globalThis as typeof globalThis & { nirvahDatabase?: Database };
 
-function database(): Database {
+export function database(): Database {
   if (!shared.nirvahDatabase) {
     const keys = redisKeys();
     if (!keys) console.warn("No Redis keys found: asks are kept in memory and are lost on restart.");
@@ -145,7 +148,7 @@ function randomCode(bytes: number): string {
 
 /** 24 characters. */
 const newCode = () => randomCode(18);
-const looksLikeCode = (code: string) => /^[\w-]{16,64}$/.test(code);
+export const looksLikeCode = (code: string) => /^[\w-]{16,64}$/.test(code);
 
 const KEYS = {
   owner: (keyHash: string): Key => `nirvah:owner:${keyHash}`,         // the ask code of this owner
@@ -161,8 +164,8 @@ const KEYS = {
 interface Link { name: string; keyHash: string }
 interface SavedAsk { askCode: string; ask: Ask }
 
-/** Only this hash is stored, so the database never holds a working owner key. */
-const hashOf = (ownerKey: string) => createHash("sha256").update(ownerKey).digest("hex");
+/** Only this hash is stored, so the database never holds a working owner key or phone key. */
+export const hashOf = (ownerKey: string) => createHash("sha256").update(ownerKey).digest("hex");
 
 async function readLink(askCode: string): Promise<Link> {
   const saved = looksLikeCode(askCode) ? await database().get(KEYS.link(askCode)) : null;

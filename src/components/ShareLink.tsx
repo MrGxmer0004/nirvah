@@ -121,7 +121,7 @@ export function ShareLink({ intro, onMade }: { intro: boolean; onMade: () => voi
             </Button>
             <p className="leading-snug text-soft">
               What people ask you through the link is kept on a server for 30 days, then deleted. Tasks you add yourself stay on
-              this phone.
+              this phone, unless you turn on reminders for one.
             </p>
           </form>
         )}

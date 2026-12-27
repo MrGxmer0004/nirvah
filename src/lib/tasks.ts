@@ -1,4 +1,5 @@
 import type { AskLanguage } from "./asks";
+import type { ReminderTask } from "./reminders";
 import type { OwnerAsk } from "./store";
 import type { DraftStep, Understood } from "./types";
 
@@ -18,6 +19,8 @@ export interface SavedTask {
   doneByUser?: boolean;       // set by "I've done it", for a task that needs no message
   closedAt: string | null;    // set when the person who asked has been told
   promisedAt?: string | null; // when the user said it will be done
+  /** Set while phone alerts are on. The version is the one the server knows. */
+  remind?: { mood: ReminderTask["mood"]; since: string; version: string };
   // Only on a task that came from an ask. All optional, so tasks saved before asks existed still open.
   askId?: string;
   tellMe?: boolean;           // false when the asker did not tick "Tell me when it's done"

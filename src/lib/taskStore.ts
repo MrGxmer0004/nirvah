@@ -37,6 +37,8 @@ function subscribe(listener: () => void) {
   };
 }
 
+export const readTasks = read;
+
 export function useTasks(): SavedTask[] {
   return useSyncExternalStore(subscribe, read, () => NONE);
 }

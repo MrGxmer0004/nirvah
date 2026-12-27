@@ -16,6 +16,9 @@ const SECRET =
 const MONEY =
   /\b(paise|paisa|rupaye|rupay|rupees|money|cash)\b.{0,30}\b(bhej (do|de|dena|dijiye)|bhejo|transfer kar\w*)\b|\b(send|transfer|lend) me\b.{0,20}(\b(money|cash|rupees|rs)\b|₹)|(पैसे|रुपये|रुपए).{0,30}भेज/i;
 
+/** True when the words are about a code, PIN or password. */
+export const asksForSecret = (words: string) => SECRET.test(words);
+
 const SYSTEM_PROMPT = `Someone wrote a request TO a young person in India ("the user"). You get the user's first
 name, who wrote it, and their exact words. The words may be in English, Hindi, Hinglish or another Indian
 language, in any script. Work out what the user has to do.
@@ -182,7 +185,7 @@ function check(value: unknown, words: string, from: Asker, owner: string): Under
 export async function understandAsk(text: string, from: Asker, owner: string): Promise<Understood> {
   const words = text.trim();
   if (!words) return NO_REQUEST;
-  if (SECRET.test(words) || MONEY.test(words)) return SENSITIVE;
+  if (asksForSecret(words) || MONEY.test(words)) return SENSITIVE;
 
   const question = `To: ${owner} (the user)\nFrom: ${from.name} (${from.relation})\nTheir words: ${words}`;
   const run = async (followUp?: ChatMessage[]) => {
