@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { post, problemText } from "@/lib/api";
 import { dayAndTime, shortDayAndTime } from "@/lib/indiaTime";
+import { readOwner } from "@/lib/ownerStore";
 import type { OwnerAsk } from "@/lib/store";
 import { addAskTask, changeTask, openTask } from "@/lib/taskStore";
 import { addUnderstanding } from "@/lib/tasks";
@@ -42,7 +43,7 @@ export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: numbe
     const task = addAskTask(accepted);
     setWorking("Working out who can help…");
     try {
-      const understood = await post<Understood>("/api/understand", { transcript: ask.text, from: ask.from });
+      const understood = await post<Understood>("/api/understand", { transcript: ask.text, from: ask.from }, readOwner()?.ownerKey);
       changeTask(task.id, (current) => addUnderstanding(current, understood));
     } catch (error) {
       // The promise stands, and the task keeps the asker's own words.

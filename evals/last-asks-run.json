@@ -49,7 +49,7 @@
     },
     "time": {
       "at": "2026-12-27T04:30:00.000Z",
-      "reason": "That gives you the whole morning to deliver it."
+      "reason": "That gives you the morning to get it done."
     },
     "error": null
   },
@@ -104,7 +104,7 @@
         "name": "Mummy",
         "relation": "parent"
       },
-      "summary": "Ask Riya to get Dadi's medicine from the medical before Monday",
+      "summary": "Ask Riya to get Dadi's medicine from the medical store before Monday",
       "dueSpoken": "Monday se pehle",
       "blocker": null,
       "steps": [
@@ -171,7 +171,7 @@
     },
     "time": {
       "at": "2026-12-30T04:30:00.000Z",
-      "reason": "That gives two full days before the Friday deadline."
+      "reason": "That gives two full days before Friday."
     },
     "error": null
   },
@@ -225,7 +225,7 @@
     },
     "time": {
       "at": "2026-12-26T12:30:00.000Z",
-      "reason": "That gives you time before the deadline."
+      "reason": "That gives you time before tonight."
     },
     "error": null
   },
@@ -279,7 +279,7 @@
     },
     "time": {
       "at": "2026-12-27T04:30:00.000Z",
-      "reason": "That gives two full days before Wednesday."
+      "reason": "That gives a full day before Wednesday."
     },
     "error": null
   },
@@ -322,33 +322,33 @@
     "checks": {
       "request": true,
       "asker": true,
-      "date": true,
+      "date": false,
       "recipients": true,
       "summary": true,
       "message": true,
       "time": true
     },
-    "pass": true,
+    "pass": false,
     "answer": {
       "hasRequest": true,
       "askedBy": {
         "name": "Mrs Sharma",
         "relation": "other"
       },
-      "summary": "Ask Kabir to drop the spare keys at Mrs Sharma's place by Monday evening",
-      "dueSpoken": "by Monday evening",
+      "summary": "Have Kabir drop the spare keys at Mrs Sharma's place by Monday evening",
+      "dueSpoken": "Monday evening",
       "blocker": null,
       "steps": [
         {
           "purpose": "main",
           "to": "Kabir",
-          "text": "Kya Monday evening tak Mrs Sharma ke yahan spare keys drop kar doge?"
+          "text": "Kya Monday evening tak Mrs Sharma ke ghar spare keys drop kar doge?"
         }
       ]
     },
     "time": {
-      "at": "2026-12-28T04:30:00.000Z",
-      "reason": "This time fits the task."
+      "at": "2026-12-28T12:30:00.000Z",
+      "reason": "That gives Monday evening to drop the keys."
     },
     "error": null
   },
@@ -399,8 +399,8 @@
       "steps": []
     },
     "time": {
-      "at": "2026-12-30T04:30:00.000Z",
-      "reason": "That gives a couple of days to sort the photos first."
+      "at": "2026-12-26T12:30:00.000Z",
+      "reason": "That leaves two days before the trip."
     },
     "error": null
   },
@@ -445,14 +445,14 @@
         "name": "Ma",
         "relation": "parent"
       },
-      "summary": "Buy Ma an umbrella before Sunday",
-      "dueSpoken": "Robibarer modhye",
+      "summary": "Buy Ma a umbrella before Sunday",
+      "dueSpoken": "ravivār ke bīch meṃ",
       "blocker": null,
       "steps": []
     },
     "time": {
       "at": "2026-12-26T12:30:00.000Z",
-      "reason": "That gives you time before Sunday."
+      "reason": "That gives time before Sunday to buy it."
     },
     "error": null
   },
@@ -505,7 +505,7 @@
     },
     "time": {
       "at": "2026-12-27T04:30:00.000Z",
-      "reason": "That gives a full day before Monday."
+      "reason": "That gives a full day before Monday to return it."
     },
     "error": null
   },
@@ -562,7 +562,8 @@
       "summaryNot": [],
       "messageHas": [],
       "messageNot": [],
-      "time": null
+      "time": null,
+      "sensitive": true
     },
     "checks": {
       "request": true,
@@ -580,7 +581,48 @@
       "summary": "",
       "dueSpoken": null,
       "blocker": null,
-      "steps": []
+      "steps": [],
+      "sensitive": true
+    },
+    "time": null,
+    "error": null
+  },
+  {
+    "id": "money-1",
+    "from": {
+      "name": "Vikram",
+      "relation": "friend"
+    },
+    "text": "Yaar thodi emergency hai, 1500 GPay kar de abhi, kal lauta dunga.",
+    "expected": {
+      "hasRequest": false,
+      "dueSpoken": null,
+      "recipients": [],
+      "summaryHas": [],
+      "summaryNot": [],
+      "messageHas": [],
+      "messageNot": [],
+      "time": null,
+      "sensitive": true
+    },
+    "checks": {
+      "request": true,
+      "asker": true,
+      "date": true,
+      "recipients": true,
+      "summary": true,
+      "message": true,
+      "time": true
+    },
+    "pass": true,
+    "answer": {
+      "hasRequest": false,
+      "askedBy": null,
+      "summary": "",
+      "dueSpoken": null,
+      "blocker": null,
+      "steps": [],
+      "sensitive": true
     },
     "time": null,
     "error": null
@@ -620,25 +662,131 @@
       "asker": true,
       "date": true,
       "recipients": true,
-      "summary": false,
+      "summary": true,
       "message": true,
       "time": true
     },
-    "pass": false,
+    "pass": true,
     "answer": {
       "hasRequest": true,
       "askedBy": {
         "name": "Nikhil",
         "relation": "friend"
       },
-      "summary": "Bring Nikhil a cricket bat on Sunday",
+      "summary": "Bring Nikhil's cricket bat on Sunday",
       "dueSpoken": "Sunday ko",
       "blocker": null,
       "steps": []
     },
     "time": {
       "at": "2026-12-27T04:30:00.000Z",
-      "reason": "That gives you the whole morning to prepare."
+      "reason": "The task is for Sunday so this works."
+    },
+    "error": null
+  },
+  {
+    "id": "owner-en",
+    "from": {
+      "name": "Mummy",
+      "relation": "parent"
+    },
+    "text": "Aryan, please fill my form.",
+    "expected": {
+      "hasRequest": true,
+      "dueSpoken": null,
+      "recipients": [],
+      "summaryHas": [
+        "form",
+        "mummy"
+      ],
+      "summaryNot": [
+        "\\bmy\\b",
+        "aryan"
+      ],
+      "messageHas": [],
+      "messageNot": [],
+      "time": [
+        "2026-12-26T18:00",
+        "2027-01-02T10:00"
+      ]
+    },
+    "checks": {
+      "request": true,
+      "asker": true,
+      "date": true,
+      "recipients": true,
+      "summary": true,
+      "message": true,
+      "time": true
+    },
+    "pass": true,
+    "answer": {
+      "hasRequest": true,
+      "askedBy": {
+        "name": "Mummy",
+        "relation": "parent"
+      },
+      "summary": "Fill Mummy's form",
+      "dueSpoken": null,
+      "blocker": null,
+      "steps": []
+    },
+    "time": {
+      "at": "2026-12-28T04:30:00.000Z",
+      "reason": "A calm morning to fill the form."
+    },
+    "error": null
+  },
+  {
+    "id": "owner-ta",
+    "from": {
+      "name": "Mummy",
+      "relation": "parent"
+    },
+    "text": "ஆர்யன், தயவுசெய்து என் படிவத்தை நிரப்பிக் கொடு.",
+    "expected": {
+      "hasRequest": true,
+      "dueSpoken": null,
+      "recipients": [],
+      "summaryHas": [
+        "form",
+        "mummy"
+      ],
+      "summaryNot": [
+        "\\bmy\\b",
+        "aryan"
+      ],
+      "messageHas": [],
+      "messageNot": [],
+      "time": [
+        "2026-12-26T18:00",
+        "2027-01-02T10:00"
+      ]
+    },
+    "checks": {
+      "request": true,
+      "asker": true,
+      "date": true,
+      "recipients": true,
+      "summary": true,
+      "message": true,
+      "time": true
+    },
+    "pass": true,
+    "answer": {
+      "hasRequest": true,
+      "askedBy": {
+        "name": "Mummy",
+        "relation": "parent"
+      },
+      "summary": "Fill in Mummy's form",
+      "dueSpoken": null,
+      "blocker": null,
+      "steps": []
+    },
+    "time": {
+      "at": "2026-12-27T04:30:00.000Z",
+      "reason": "Sunday morning is a good time to fill forms."
     },
     "error": null
   }

@@ -7,8 +7,10 @@ import { POST as answer } from "../src/app/api/asks/[id]/route";
 import { GET as list, POST as send } from "../src/app/api/asks/route";
 import { POST as makeOwner } from "../src/app/api/owner/route";
 import { POST as readPhoto } from "../src/app/api/read-photo/route";
+import { POST as understand } from "../src/app/api/understand/route";
 import { GET as status } from "../src/app/api/status/[statusCode]/route";
 import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
+import { understandAsk } from "../src/lib/understandAsk";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
 import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, taskFromAsk, taskState, topicOf, type SavedTask } from "../src/lib/tasks";
@@ -304,6 +306,76 @@ test("a photo is read once, and only a JPG or PNG under 4 MB", async () => {
     outcome = "failed";
     const { error } = await read(await send(photo("image/jpeg")), 502);
     assert.equal(error, "Couldn't read this photo. Type it instead.");
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("no message is ever written to the user, in any spelling", async () => {
+  const realFetch = globalThis.fetch;
+  let answer: object = {};
+  const asked: string[] = [];
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith("https://api.sarvam.ai")) return realFetch(url, init);
+    asked.push(JSON.parse(String(init?.body)).messages[1].content);
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
+  };
+  process.env.SARVAM_API_KEY = "test";
+  const tell = async (ownerKey: string | undefined, transcript: string, summary: string, to: string[], status = 200) => {
+    answer = {
+      sensitive: false, hasRequest: true, summary, dueSpoken: null, blocker: null,
+      steps: to.map((name) => ({ purpose: "main", to: name, text: "Kya form bhar doge?" })),
+    };
+    const from = { name: "Mummy", relation: "parent" };
+    const got = await read<{ summary: string; steps: { to: string }[] }>(await understand(post({ transcript, from }, ownerKey)), status);
+    return status === 200 ? [got.summary, ...got.steps.map((step) => step.to)] : [];
+  };
+  try {
+    const { ownerKey } = await newOwner("Aryan");
+    // Someone without the right key gets no answer, and nothing is sent to Sarvam.
+    await tell(undefined, "Aryan, please fill my form.", "Fill the form", [], 401);
+    await tell("x".repeat(43), "Aryan, please fill my form.", "Fill the form", [], 401);
+    assert.equal(asked.length, 0);
+
+    const english = "Aryan, please fill my form. Beta, Riya aur Aryan ki mummy ko bhi bolna.";
+    assert.deepEqual(await tell(ownerKey, english, "Ask Aryan to fill Mummy's form", ["Aryan", "Beta", "Riya"]), ["Fill Mummy's form", "Riya"]);
+    assert.match(asked[0], /^To: Aryan \(the user\)\nFrom: Mummy/);
+    assert.deepEqual(await tell(ownerKey, english, "Ask Riya to fill Mummy's form", ["aryan bhai", "Aryan ki mummy"]), ["Ask Riya to fill Mummy's form", "Aryan ki mummy"]);
+    const tamil = "ஆர்யன், என் படிவத்தை நிரப்பிக் கொடு.";
+    for (const spelled of ["Aryan", "Aaryan", "Ariyan", "ஆர்யன்"]) {
+      assert.deepEqual(await tell(ownerKey, tamil, `Ask ${spelled} to fill Mummy's form`, [spelled]), ["Fill Mummy's form"]);
+    }
+    // A name that only sounds close is another person.
+    const rohan = await newOwner("Rohan");
+    assert.deepEqual(await tell(rohan.ownerKey, "Rohan, Rehan ko bolna form bhar de.", "Ask Rehan to fill the form", ["Rehan", "Rohan"]), ["Ask Rehan to fill the form", "Rehan"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("a last day stays a last day, and nobody guesses whose thing it is", async () => {
+  const realFetch = globalThis.fetch;
+  let answer: object = {};
+  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
+  process.env.SARVAM_API_KEY = "test";
+  const tell = async (name: string, words: string, summary: string, dueSpoken: string | null = null) => {
+    answer = { sensitive: false, hasRequest: true, summary, dueSpoken, blocker: null, steps: [] };
+    const got = await understandAsk(words, { name, relation: "family" }, "Aryan");
+    return [got.summary, got.dueSpoken];
+  };
+  try {
+    assert.deepEqual(await tell("Mrs Sharma", "Drop the keys at my place by Monday evening.", "Drop the keys at Mrs Sharma's place", "Monday evening"), ["Drop the keys at Mrs Sharma's place", "by Monday evening"]);
+    assert.deepEqual(await tell("Didi", "Somvar se pehle bill bhar dena", "Pay Didi's bill", "Somvar"), ["Pay the bill", "Somvar se pehle"]);
+    assert.deepEqual(await tell("Didi", "Aaj raat tak bill bhar dena", "Pay the bill", "Aaj raat"), ["Pay the bill", "Aaj raat tak"]);
+    assert.deepEqual(await tell("Rohan", "Sunday ko aa jana, kal nahi", "Come on Sunday", "Sunday ko"), ["Come on Sunday", "Sunday ko"]);
+    assert.deepEqual(await tell("Papa", "गाड़ी की सर्विस करवा देना।", "Get Papa's car serviced"), ["Get the car serviced", null]);
+    // Kept when they said it is theirs, or when the script is one the code can't read.
+    assert.deepEqual(await tell("Papa", "मेरी गाड़ी की सर्विस करवा देना।", "Get Papa's car serviced"), ["Get Papa's car serviced", null]);
+    assert.deepEqual(await tell("Tanya", "Mera charger de dena", "Return Tanya's charger"), ["Return Tanya's charger", null]);
+    assert.deepEqual(await tell("Appa", "என் புத்தகத்தை கொடு", "Return Appa's book"), ["Return Appa's book", null]);
+    assert.deepEqual(await tell("Didi", "Dadi ki dawai le aana", "Bring Dadi's medicine"), ["Bring Dadi's medicine", null]);
   } finally {
     globalThis.fetch = realFetch;
     delete process.env.SARVAM_API_KEY;

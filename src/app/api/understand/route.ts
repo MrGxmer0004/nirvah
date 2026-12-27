@@ -1,4 +1,5 @@
-import { badRequest, sarvamFailed } from "@/lib/http";
+import { badRequest, fromStore, sarvamFailed } from "@/lib/http";
+import { nameOfOwner } from "@/lib/store";
 import type { Asker } from "@/lib/types";
 import { understandRecap } from "@/lib/understand";
 import { understandAsk } from "@/lib/understandAsk";
@@ -21,8 +22,14 @@ export async function POST(request: Request) {
   const from: unknown = body.from ?? null;
   if (from !== null && !isAsker(from)) return badRequest("Some details of the ask are missing.");
 
+  if (from) {
+    // Without the user's name a message could be written to the user, so no name means no answer.
+    const ownerKey = request.headers.get("x-owner-key") ?? "";
+    return fromStore(async () => understandAsk(transcript, from, await nameOfOwner(ownerKey)));
+  }
+
   try {
-    return Response.json(await (from ? understandAsk(transcript, from) : understandRecap(transcript)));
+    return Response.json(await understandRecap(transcript));
   } catch (error) {
     return sarvamFailed(error);
   }

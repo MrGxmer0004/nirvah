@@ -16,8 +16,8 @@ const SECRET =
 const MONEY =
   /\b(paise|paisa|rupaye|rupay|rupees|money|cash)\b.{0,30}\b(bhej (do|de|dena|dijiye)|bhejo|transfer kar\w*)\b|\b(send|transfer|lend) me\b.{0,20}(\b(money|cash|rupees|rs)\b|₹)|(पैसे|रुपये|रुपए).{0,30}भेज/i;
 
-const SYSTEM_PROMPT = `Someone wrote a request TO a young person in India ("the user"). You get who wrote it and
-their exact words. The words may be in English, Hindi, Hinglish or another Indian
+const SYSTEM_PROMPT = `Someone wrote a request TO a young person in India ("the user"). You get the user's first
+name, who wrote it, and their exact words. The words may be in English, Hindi, Hinglish or another Indian
 language, in any script. Work out what the user has to do.
 
 Return only one JSON object with exactly these keys:
@@ -26,6 +26,10 @@ Return only one JSON object with exactly these keys:
 Who is who:
 - "I", "me", "my", "mere liye", "mera", "mujhe" are the writer. "You", "tum", "beta"
   are the user. "Mere liye X le aana" from Meena means: bring X for Meena.
+- The words may call the user by name, in any script or spelling. That is only how the
+  writer speaks to them. "Kabir, mere plants ko paani de dena" to a user called Kabir
+  means: the user waters the plants. So the summary never says "Ask Kabir to", and no
+  step is ever for the user.
 - The writer is given. Never look for another one in the words.
 
 Rules:
@@ -109,16 +113,53 @@ function withSpokenNames(words: string, steps: unknown): string {
   return [words, ...names].join(" ");
 }
 
-function check(value: unknown, words: string, from: Asker): Understood {
+/** One spelling for "Aaryan", "Ariyan" and "Aryan". "Rohan" and "Rehan" stay two people. */
+const oneSpelling = (name: string) =>
+  name.normalize("NFD").toLowerCase().replace(/[^a-z]/g, "").replace(/(.)\1+/g, "$1").replace(/iy/g, "y").replace(/w/g, "v");
+
+/** Is this the user? "Aryan ki mummy" and "Aryan's mother" are someone else. */
+function isUser(name: string, owner: string): boolean {
+  if (/^(the )?user$|^(you|tum|aap|beta|beti|bete)$/i.test(name)) return true;
+  const [first, second = ""] = name.split(/\s+/);
+  if (/^(ka|ke|ki)$/i.test(second) || /['’]s$/i.test(first)) return false;
+  const same = NOT_ROMAN.test(first + owner) ? flatSound : oneSpelling;
+  return same(first) !== "" && same(first) === same(owner);
+}
+
+/** "Ask Aryan to fill the form" is "Fill the form" when Aryan is the user. */
+function forTheUser(summary: string, owner: string): string {
+  const [, name, task] = summary.match(/^(?:ask|tell|remind|request|message)\s+(\S+)\s+to\s+(.+)$/i) ?? [];
+  return name && isUser(name, owner) ? task[0].toUpperCase() + task.slice(1) : summary;
+}
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const SAYS_WHOSE = /\b(my|mine|ours?|mer[aei]|(?:ha|hu)mar[aei])\b|मेर[ाीे]|हमार[ाीे]/i;
+const CAN_READ = /^[\u0000-\u024f\u0900-\u097f\u2000-\u206f\p{Emoji}]*$/u;
+
+/** "Papa's car" becomes "the car" when Papa never said whose it is. Only for scripts this file can read. */
+function withoutGuessedOwner(summary: string, words: string, writer: string): string {
+  if (!CAN_READ.test(words) || SAYS_WHOSE.test(words) || words.toLowerCase().includes(writer.toLowerCase())) return summary;
+  return summary.replace(new RegExp(`(?<![\\p{L}\\p{M}])${escaped(writer)}['’]s(?= )`, "giu"), "the");
+}
+
+/** "Monday evening" becomes "by Monday evening" if that was said: a last day is not the same as the day itself. */
+function withLimit(due: string, words: string): string {
+  if (!due) return due;
+  const said = words.match(new RegExp(`\\b(?:(?:by|before|until|till)\\s+)?${escaped(due)}(?:\\s+(?:tak|(?:se|ke) (?:pehle|pahle)))?(?![\\p{L}\\p{M}])`, "iu"));
+  return said ? said[0] : due;
+}
+
+function check(value: unknown, words: string, from: Asker, owner: string): Understood {
   const raw = value as Record<string, unknown> | null;
   if (raw?.sensitive === true) return SENSITIVE;
   if (typeof raw?.hasRequest !== "boolean") throw new SarvamError("Nirvah could not work that out.", true);
   if (!raw.hasRequest) return NO_REQUEST;
-  const summary = clean(raw.summary);
+  const summary = withoutGuessedOwner(forTheUser(clean(raw.summary), owner), words, from.name);
   if (!summary) throw new SarvamError("Nirvah could not work that out.", true);
 
   const blocker = clean(raw.blocker) || null;
-  const due = romanEnding(clean(raw.dueSpoken));
+  const due = withLimit(romanEnding(clean(raw.dueSpoken)), words);
   const dueWasSaid = NOT_ROMAN.test(words) || words.toLowerCase().includes(due.toLowerCase());
   return {
     hasRequest: true,
@@ -126,9 +167,9 @@ function check(value: unknown, words: string, from: Asker): Understood {
     summary,
     dueSpoken: due && dueWasSaid ? due : null,
     blocker,
-    // "Shop" alone is nobody the user could write to.
+    // Nirvah never writes to the user. "Shop" alone is nobody the user could write to.
     steps: checkSteps(raw.steps, withSpokenNames(words, raw.steps), from.name, blocker !== null)
-      .filter((step) => !/^(the )?(shop|store|dukaa?n|shopkeeper)$/i.test(step.to)),
+      .filter((step) => !/^(the )?(shop|store|dukaa?n|shopkeeper)$/i.test(step.to) && !isUser(step.to, owner)),
   };
 }
 
@@ -136,16 +177,17 @@ function check(value: unknown, words: string, from: Asker): Understood {
  * Reads what someone wrote to the user on the ask page. Never calls Sarvam more than twice.
  * hasRequest is false for plain chat, and for anything that asks for a secret or for money.
  * Only the second kind has sensitive set to true.
+ * owner is the user's first name, so that no message is ever written to the user.
  */
-export async function understandAsk(text: string, from: Asker): Promise<Understood> {
+export async function understandAsk(text: string, from: Asker, owner: string): Promise<Understood> {
   const words = text.trim();
   if (!words) return NO_REQUEST;
   if (SECRET.test(words) || MONEY.test(words)) return SENSITIVE;
 
-  const question = `From: ${from.name} (${from.relation})\nTheir words: ${words}`;
+  const question = `To: ${owner} (the user)\nFrom: ${from.name} (${from.relation})\nTheir words: ${words}`;
   const run = async (followUp?: ChatMessage[]) => {
     const answer = await chatJson(SYSTEM_PROMPT, question, "understood_ask", SCHEMA, followUp);
-    const understood = check(answer, words, from);
+    const understood = check(answer, words, from, owner);
     return { answer, understood, problems: findProblems(understood) };
   };
 

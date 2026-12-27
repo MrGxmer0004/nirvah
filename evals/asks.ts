@@ -1,4 +1,4 @@
-// All 13:       npx tsx --env-file=.env.local evals/asks.ts
+// All 15:       npx tsx --env-file=.env.local evals/asks.ts
 // Some:         npx tsx --env-file=.env.local evals/asks.ts hindi-1 otp-1
 // Every ask is read as if it were Saturday 26 December 2026, 3 PM, so the right times never change.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -21,7 +21,7 @@ interface Expected {
 interface AskTest { id: string; from: Asker; text: string; expected: Expected }
 
 const COLUMNS = ["request", "asker", "date", "recipients", "summary", "message", "time"];
-const { now, asks } = JSON.parse(readFileSync(join(process.cwd(), "evals", "asks.json"), "utf8")) as { now: string; asks: AskTest[] };
+const { now, owner, asks } = JSON.parse(readFileSync(join(process.cwd(), "evals", "asks.json"), "utf8")) as { now: string; owner: string; asks: AskTest[] };
 
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 const list = (names: string[]) => names.map(plain).sort().join("|");
@@ -40,7 +40,7 @@ async function test({ from, text, expected: e }: AskTest) {
   let time: { at: string; reason: string } | null = null;
   let error: string | null = null;
   try {
-    answer = await understandAsk(text, from);
+    answer = await understandAsk(text, from, owner);
     if (answer.hasRequest) time = await suggestTime(answer.summary, answer.dueSpoken, new Date(now));
   } catch (caught) {
     error = (caught as Error).message;

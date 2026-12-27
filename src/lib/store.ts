@@ -208,6 +208,11 @@ export async function ownerName(askCode: string): Promise<string> {
   return (await readLink(askCode)).name;
 }
 
+/** The user's own first name, for whoever holds the owner key. */
+export async function nameOfOwner(ownerKey: string): Promise<string> {
+  return ownerName(await askCodeOf(ownerKey));
+}
+
 export type NewAsk = Pick<Ask, "from" | "language" | "text" | "suggestedAt" | "tellMe">;
 
 /** Saves the ask and returns its status code. */
