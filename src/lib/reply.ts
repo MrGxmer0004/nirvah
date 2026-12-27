@@ -38,7 +38,7 @@ const TU = /\b(tu|tujhe|tujhko|tujhse|tera|teri|tere)\b|(^|[^\p{L}\p{M}])(तू
 const TUM = /\b(tum|tumhe|tumhen|tumhein|tumko|tumse|tumne|tumhara|tumhari|tumhare)\b|तुम/i;
 const AAP = /\b(aap|aapko|aapka|aapki|aapke)\b|(^|[^\p{L}\p{M}])आप(?!स)/iu;
 const WRONG_YOU: Record<Audience, RegExp[]> = {
-  parent: [TU, TUM], elder: [TU, TUM], family: [TU, AAP], friend: [AAP], other: [TU, TUM],
+  parent: [TU, TUM], elder: [TU, TUM], family: [TU, AAP], friend: [TU, AAP], other: [TU, TUM],
 };
 
 // Words that give away a Hindi sentence when the user asked for English.
@@ -48,7 +48,7 @@ const TONE: Record<Audience, { feel: string; you: string }> = {
   parent: { feel: "Warm and respectful.", you: "aap" },
   elder: { feel: "Warm and respectful.", you: "aap" },
   family: { feel: "Warm.", you: "tum" },
-  friend: { feel: "Casual, the way friends talk.", you: "tu or tum" },
+  friend: { feel: "Casual, the way friends talk.", you: "tum, never tu" },
   other: { feel: "Polite.", you: "aap" },
 };
 
@@ -169,7 +169,7 @@ function yours({ askedBy, language }: ReplyInput): string {
     parent: "aapka, aapki or aapke",
     elder: "aapka, aapki or aapke",
     family: "tumhara, tumhari or tumhare",
-    friend: "tera, teri or tere",
+    friend: "tumhara, tumhari or tumhare",
     other: "aapka, aapki or aapke",
   }[audienceOf(askedBy)] + " (the form that fits the thing: mera chashma, meri kitaab, mere notes)";
 }

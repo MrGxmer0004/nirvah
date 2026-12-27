@@ -56,7 +56,7 @@ Rules:
   as a gate. Never the user, and never the person who asked, unless they are the
   one to be told or reminded. If the user can do
   the whole task alone and nobody has to be asked, steps is [].
-- Each text talks to its recipient directly, as tum, tu or aap, and asks them, as
+- Each text talks to its recipient directly, as tum or aap, never tu, and asks them, as
   a question, to do their part. The
   recipient's own name never appears in the text, not even in words taken from the
   recap: what the recap says is with them is "with you" in the text. If the user

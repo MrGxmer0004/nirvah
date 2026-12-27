@@ -84,15 +84,7 @@ export function TellScreen({
           {!reply.translated && (
             <p role="status" className="text-soft">This one stayed in English, because the translation did not pass our check.</p>
           )}
-          <ReplyCard
-            key={key}
-            name={asker.name}
-            text={reply.text}
-            audioBase64={reply.audioBase64}
-            toldLabel={telling ? "Saving…" : task.askId ? `Show it on ${asker.name}'s page` : "Told them"}
-            working={telling}
-            onTold={onTold}
-          />
+          <ReplyCard key={key} name={asker.name} text={reply.text} audioBase64={reply.audioBase64} />
           {task.askId && onPage && onPage !== reply.text && <p className="text-soft">On {asker.name}&apos;s page: <span lang="hi">{onPage}</span></p>}
           {reply.original !== reply.text && <p className="text-soft">In English: {reply.original}</p>}
         </>
@@ -104,7 +96,18 @@ export function TellScreen({
           </Button>
         </>
       )}
-      {replyText && <SendReply key={replyText} name={asker.name} text={replyText} onSent={onTold} />}
+      {replyText && (
+        <SendReply
+          key={`${key} ${replyText} ${reply !== undefined}`}
+          name={asker.name}
+          text={replyText}
+          audioBase64={reply?.audioBase64 ?? null}
+          isMain={reply !== undefined}
+          toldLabel={reply && (telling ? "Saving…" : task.askId ? `Show it on ${asker.name}'s page` : "Told them")}
+          working={telling}
+          onSent={onTold}
+        />
+      )}
     </div>
   );
 }

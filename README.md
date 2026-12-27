@@ -44,7 +44,7 @@ sequenceDiagram
     T-->>N: The reply in their language
     N->>B: Reply text in its own script
     B-->>N: MP3
-    N->>M: You play the voice reply to them
+    N->>M: You send the voice reply to them
 ```
 
 Nothing goes out by itself. You approve every message and press send in your own messages app.

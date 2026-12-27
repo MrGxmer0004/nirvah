@@ -4,21 +4,8 @@ import { useRef, useState } from "react";
 import { PauseIcon, PlayIcon } from "./icons";
 import { Button, Card, quoteStyle } from "./ui";
 
-export function ReplyCard({
-  name,
-  text,
-  audioBase64,
-  toldLabel,
-  working,
-  onTold,
-}: {
-  name: string;
-  text: string;
-  audioBase64: string | null;
-  toldLabel: string;
-  working: boolean;
-  onTold: () => void;
-}) {
+/** The reply to read and hear before it goes out. */
+export function ReplyCard({ name, text, audioBase64 }: { name: string; text: string; audioBase64: string | null }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   // The words still work when this browser can't play the audio.
@@ -45,15 +32,14 @@ export function ReplyCard({
             onEnded={() => setPlaying(false)}
             onError={() => setBroken(true)}
           />
-          <Button look="main" className="min-h-16 text-xl" onClick={toggle}>
+          <Button onClick={toggle}>
             {playing ? <PauseIcon /> : <PlayIcon />}
-            {playing ? "Pause" : `Play it to ${name}`}
+            {playing ? "Pause" : "Listen first"}
           </Button>
         </>
       ) : (
         <p role="status" className="rounded-box bg-accent-soft px-4 py-3">Read this out to {name}</p>
       )}
-      <Button className="w-full" disabled={working} onClick={onTold}>{toldLabel}</Button>
     </Card>
   );
 }
