@@ -1,4 +1,5 @@
 import { badRequest, sarvamFailed } from "@/lib/http";
+import { namedByContent } from "@/lib/recording";
 import { callSarvam, withOneRetry } from "@/lib/sarvam";
 import { nameIn } from "@/lib/translate";
 
@@ -15,9 +16,10 @@ export async function POST(request: Request) {
 
   // The audio is only passed on. It is never written anywhere.
   try {
+    const audio = await namedByContent(file);
     const data = await withOneRetry(() => {
       const upload = new FormData();
-      upload.append("file", file, file.name || "recap.webm");
+      upload.append("file", audio);
       upload.append("model", "saaras:v4");
       upload.append("mode", isName ? "transcribe" : "codemix");
       upload.append("language_code", isName ? "hi-IN" : "unknown");

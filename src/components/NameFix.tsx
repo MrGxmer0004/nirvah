@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { saveName, savedNames } from "@/lib/names";
-import { ENGLISH, HoldToSpeak } from "./HoldToSpeak";
+import { ENGLISH, TapToSpeak } from "./TapToSpeak";
 import { Spinner } from "./icons";
 import { Button, Choices, Problem, fieldStyle } from "./ui";
 
@@ -18,12 +18,14 @@ export function NameFix({ people, working, onSaved, onCancel }: {
   const [person, setPerson] = useState(people[0]);
   const [spoken, setSpoken] = useState(() => savedNames(people)[people[0]] ?? "");
   const [problem, setProblem] = useState("");
+  const [speaking, setSpeaking] = useState(false);
 
   return (
     <form
       className="fade-in flex flex-col gap-4 border-t border-line pt-5"
       onSubmit={(event) => {
         event.preventDefault();
+        if (speaking) return;
         if (!HINDI_LETTERS.test(spoken) || !spoken.trim()) return setProblem("Write the name in Hindi letters, such as रिया.");
         saveName(person, spoken);
         onSaved();
@@ -36,16 +38,18 @@ export function NameFix({ people, working, onSaved, onCancel }: {
           options={people.map((name) => [name, name])}
           value={person}
           onChoose={(name) => {
+            if (speaking) return; // what is being said belongs to the name that was chosen
             setPerson(name);
             setSpoken(savedNames([name])[name] ?? "");
             setProblem("");
           }}
         />
       )}
-      <HoldToSpeak
+      <TapToSpeak
         disabled={working}
         isName
-        words={{ ...ENGLISH, holdToSpeak: `Hold and say ${person}` }}
+        words={{ ...ENGLISH, tapToSpeak: `Tap and say ${person}` }}
+        onBusy={setSpeaking}
         onProblem={setProblem}
         onText={setSpoken}
       />
@@ -64,7 +68,7 @@ export function NameFix({ people, working, onSaved, onCancel }: {
         />
       </label>
       {problem && <Problem>{problem}</Problem>}
-      <Button type="submit" look="main" disabled={working || !spoken.trim()}>
+      <Button type="submit" look="main" disabled={working || speaking || !spoken.trim()}>
         {working ? <><Spinner />Making the voice again…</> : "Use this name"}
       </Button>
       <Button look="quiet" disabled={working} onClick={onCancel}>Cancel</Button>

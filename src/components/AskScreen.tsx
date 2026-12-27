@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { post, problemText } from "@/lib/api";
 import { NO_ANSWERS, whatIsMissing, withAnswers, type Answers, type Missing } from "@/lib/clarify";
 import { fromIndia, inDays } from "@/lib/indiaTime";
+import { addWords } from "@/lib/recording";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import type { Understood } from "@/lib/types";
-import { HoldToSpeak } from "./HoldToSpeak";
 import { OwnIdea, WhatToDo, WhoAsked } from "./Questions";
 import type { Suggestion } from "./SuggestedTime";
+import { TapToSpeak } from "./TapToSpeak";
 import { ArrowRightIcon, CameraIcon, Spinner } from "./icons";
 import { Button, Problem, fieldStyle, titleStyle } from "./ui";
 
@@ -45,6 +46,7 @@ export function AskScreen({
   const [fromPhoto, setFromPhoto] = useState<{ cut: boolean } | null>(null);
   const [askedBy, setAskedBy] = useState("");
   const photo = useRef<HTMLInputElement>(null);
+  const [speaking, setSpeaking] = useState(false);
   const busy = working || reading;
   const ready = text.trim() !== "" && (!fromPhoto || askedBy.trim() !== "");
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -70,7 +72,7 @@ export function AskScreen({
   }, []);
 
   async function submit(answers: Answers = { ...NO_ANSWERS, askedBy: fromPhoto ? askedBy : "" }) {
-    if (!ready || busy) return;
+    if (!ready || busy || speaking) return;
     const transcript = recapOf(text, fromPhoto !== null, answers);
     setWorking(true);
     setProblem("");
@@ -175,10 +177,11 @@ export function AskScreen({
         {/* While a question is open, only the user's words stay above it. */}
         {!asking && (
           <>
-            <HoldToSpeak
+            <TapToSpeak
               disabled={busy}
+              onBusy={setSpeaking}
               onProblem={setInputProblem}
-              onText={(spoken) => setText((typed) => (typed.trim() ? `${typed.trim()} ${spoken}` : spoken).slice(0, fromPhoto ? MAX_PHOTO_LENGTH : MAX_LENGTH))}
+              onText={(spoken) => setText((typed) => addWords(typed, spoken, fromPhoto ? MAX_PHOTO_LENGTH : MAX_LENGTH))}
             />
             <input
               ref={photo}
@@ -193,7 +196,7 @@ export function AskScreen({
                 if (chosen) read(chosen);
               }}
             />
-            <Button className="w-full" disabled={busy} aria-live="polite" onClick={() => photo.current?.click()}>
+            <Button className="w-full" disabled={busy || speaking} aria-live="polite" onClick={() => photo.current?.click()}>
               {reading ? <><Spinner />Reading your photo…</> : <><CameraIcon />{fromPhoto ? "Add another photo" : "Add a photo"}</>}
             </Button>
             {reading && <p className="text-center text-soft">This can take half a minute.</p>}
@@ -220,7 +223,7 @@ export function AskScreen({
               </label>
             )}
             {problem && <Problem>{problem}</Problem>}
-            <Button type="submit" look="main" disabled={busy || !ready}>
+            <Button type="submit" look="main" disabled={busy || speaking || !ready}>
               {working ? <><Spinner />Working it out…</> : <>Continue<ArrowRightIcon /></>}
             </Button>
           </>
