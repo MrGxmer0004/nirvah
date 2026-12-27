@@ -149,6 +149,9 @@ export function AskScreen({
         {reading ? <><Spinner />Reading your photo…</> : <><CameraIcon />{fromPhoto ? "Add another photo" : "Add a photo"}</>}
       </Button>
       {reading && <p className="text-center text-soft">This can take half a minute.</p>}
+      <p className="text-soft">
+        Sarvam reads this photo and may keep it for 45 days. Don&apos;t add IDs, bank papers or prescriptions.
+      </p>
       {inputProblem && (
         <div className="flex flex-col gap-3">
           <Problem>{inputProblem}</Problem>
