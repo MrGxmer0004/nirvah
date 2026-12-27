@@ -15,7 +15,8 @@ import { fromIndia, inDays, shortDayAndTime } from "@/lib/indiaTime";
 import { useOwner } from "@/lib/ownerStore";
 import { useAsks } from "@/lib/useAsks";
 import { addTask, changeTask, openTask, removeTask, useOpenTaskId, useTasks } from "@/lib/taskStore";
-import { mustCheckFirst, newTask, taskState, topicOf, type SavedTask, type TaskState } from "@/lib/tasks";
+import { shownTopic } from "@/lib/shownTask";
+import { mustCheckFirst, newTask, taskState, type SavedTask, type TaskState } from "@/lib/tasks";
 
 const STATUS: Record<TaskState, string> = {
   needs_approval: "Messages to check",
@@ -138,7 +139,7 @@ export default function Home() {
         )}
         {task && checkingId === task.id && (
           <CheckScreen
-            understood={task.understood}
+            task={task}
             working={working}
             onRight={() => findTime(task)}
             onWrong={() => {
@@ -181,7 +182,7 @@ function TaskList({ title, tasks }: { title: string; tasks: SavedTask[] }) {
               <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
                 <span className="w-full break-words">
                   <span className={task.closedAt ? "block font-medium" : "block text-xl leading-snug font-bold"}>{task.understood.askedBy?.name}</span>
-                  {topicOf(task)}
+                  {shownTopic(task)}
                 </span>
                 {task.promisedAt && !task.closedAt && (
                   <span className="flex gap-2 text-soft [&>svg]:mt-0.5"><ClockIcon />By {shortDayAndTime(task.promisedAt)}</span>

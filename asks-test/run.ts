@@ -10,11 +10,12 @@ import { POST as readPhoto } from "../src/app/api/read-photo/route";
 import { POST as understand } from "../src/app/api/understand/route";
 import { GET as status } from "../src/app/api/status/[statusCode]/route";
 import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
+import { fullList, shownTopic, splitDate } from "../src/lib/shownTask";
 import { suggestTime } from "../src/lib/suggestTime";
 import { understandAsk } from "../src/lib/understandAsk";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
-import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, taskFromAsk, taskState, topicOf, type SavedTask } from "../src/lib/tasks";
+import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, newTask, taskFromAsk, taskState, topicOf, type SavedTask } from "../src/lib/tasks";
 
 // These tests write asks, so they must never reach a real database.
 for (const [name, value] of Object.entries(process.env)) {
@@ -415,6 +416,57 @@ test("a reason for a time never counts days or hours, or says before", async () 
     globalThis.fetch = realFetch;
     delete process.env.SARVAM_API_KEY;
   }
+});
+
+test("a date is shown once, and only taken off the end", () => {
+  const FEE = "Pay the mess fee of Rs 4,500 for January by Wednesday, 30 December, 5 PM";
+  const LIST = "Buy milk, rice, batteries, red thread, and grandmother's glasses by Saturday";
+  for (const [summary, what, when] of [
+    [FEE, "Pay the mess fee of Rs 4,500 for January", "By Wednesday, 30 December, 5\u00a0PM"],
+    [LIST, "Buy milk, rice, batteries, red thread, and grandmother's glasses", "By Saturday"],
+    ["Get Papa the RC photo by the day after tomorrow", "Get Papa the RC photo", "By the day after tomorrow"],
+    ["Collect Dadi's glasses from the shop on Sunday.", "Collect Dadi's glasses from the shop", "On Sunday"],
+    ["Drop the keys at Mrs Sharma's place by Monday evening", "Drop the keys at Mrs Sharma's place", "By Monday evening"],
+    ["Pay the electricity bill by tonight", "Pay the electricity bill", "By tonight"],
+    ["Come home by 5 PM on Sunday", "Come home", "By 5\u00a0PM on Sunday"],
+    ["Buy tickets for Sunday's match before Friday", "Buy tickets for Sunday's match", "Before Friday"],
+    ["Call the plumber tomorrow", "Call the plumber", "Tomorrow"],
+  ]) assert.deepEqual(splitDate(summary), { what, when }, summary);
+  for (const whole of [
+    "Submit the form by Friday to the class teacher",
+    "Pay before Monday for the trip on Sunday",
+    "Pay the mess fee for January",
+    "Fill Mummy's form",
+    "Get the notes for the exam after Monday",
+    "Send Friday's homework to Riya",
+    "By Saturday",
+  ]) assert.equal(splitDate(whole), null, whole);
+
+  const made = (summary: string, transcript = "Mummy ne bola") =>
+    newTask(transcript, { hasRequest: true, askedBy: { name: "Mummy", relation: "parent" }, summary, dueSpoken: "Saturday tak", blocker: null, steps: [] });
+  const promised = (summary: string, promisedAt: string | null = SUNDAY) => ({ ...made(summary), promisedAt });
+  assert.equal(shownTopic(promised(LIST)), "Buy milk, rice, batteries, red thread, and grandmother's glasses");
+  assert.equal(shownTopic(promised(LIST, null)), LIST);
+  assert.equal(shownTopic({ ...promised(LIST), closedAt: SUNDAY }), LIST);
+  // The day of the lunch is not when the user does it.
+  assert.equal(shownTopic(promised("Tell Pooja to come for lunch on Sunday")), "Tell Pooja to come for lunch");
+  assert.equal(shownTopic(promised("Tell Pooja to come for lunch on Sunday", MONDAY)), "Tell Pooja to come for lunch on Sunday");
+  // What is saved, and what the reply is made from, stays whole.
+  const task = promised(LIST);
+  assert.equal(task.understood.summary, LIST);
+  assert.equal(confirmedFacts(markDoneByUser(task))[0], `Asked for: ${LIST}`);
+});
+
+test("a list keeps its amounts", () => {
+  const understood = { hasRequest: true, askedBy: null, summary: "Buy milk and rice", dueSpoken: null, blocker: null, steps: [] };
+  const lines = "Milk 2 packets\nRice 5 kg\nBatteries 4";
+  assert.equal(fullList({ transcript: `Mummy asked me: ${lines}`, understood }), lines);
+  assert.equal(fullList({ transcript: "Class teacher asked me: Bring Rs 250", understood }), "Bring Rs 250");
+  assert.equal(fullList({ transcript: `Mummy ne bola:\n${lines}`, understood }), `Mummy ne bola:\n${lines}`);
+  assert.equal(fullList({ transcript: "Mummy asked me to buy milk", understood }), null);
+  assert.equal(fullList({ transcript: `Mummy asked me: ${lines}`, understood: { ...understood, sensitive: true } }), null);
+  // Before Sarvam has read it, the summary is already the whole text.
+  assert.equal(fullList({ transcript: lines, understood: { ...understood, summary: lines } }), null);
 });
 
 test("times are India time, whatever the phone says", () => {

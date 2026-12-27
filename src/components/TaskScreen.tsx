@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { problemText } from "@/lib/api";
 import { dayAndTime } from "@/lib/indiaTime";
+import { fullList, shownTopic } from "@/lib/shownTask";
 import { updateAskOf } from "@/lib/useAsks";
 import { changeTask, openTask } from "@/lib/taskStore";
 import { closeTask, markDoneByUser, mustCheckFirst, taskState, topicOf, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
@@ -28,6 +29,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
   const [problem, setProblem] = useState("");
   const state = taskState(task);
   const name = task.understood.askedBy?.name ?? "";
+  const list = fullList(task);
 
   /** Tells the asker's page first, so the two never disagree. */
   async function save(update: () => Promise<void>, change: (current: SavedTask) => SavedTask) {
@@ -104,13 +106,19 @@ export function TaskScreen({ task }: { task: SavedTask }) {
       <div>
         <h1 className={titleStyle}>{task.steps.length ? TITLES[state] : "Only you can do this one"}</h1>
         <p className="mt-1 break-words text-soft">
-          For {name}{topicOf(task) && `: ${topicOf(task)}`}
+          For {name}{shownTopic(task) && `: ${shownTopic(task)}`}
         </p>
         {task.promisedAt && <p className="mt-1 flex gap-2 font-medium [&>svg]:mt-0.5"><ClockIcon />By {dayAndTime(task.promisedAt)}</p>}
       </div>
       {task.understood.sensitive && (
         <Card aria-label={`What ${name} wrote`}>
           <p className={`${quoteStyle} whitespace-pre-wrap`}>{task.transcript.trim()}</p>
+        </Card>
+      )}
+      {list && (
+        <Card>
+          <h2 className="text-soft">Full list</h2>
+          <p className="break-words whitespace-pre-wrap">{list}</p>
         </Card>
       )}
       {task.promisedAt && pickingSince === null && (

@@ -1,23 +1,28 @@
-import type { Understood } from "@/lib/types";
+import { fullList, splitDate } from "@/lib/shownTask";
+import type { SavedTask } from "@/lib/tasks";
 import { Spinner, TickIcon } from "./icons";
 import { Button, Card, Screen, quoteStyle, titleStyle } from "./ui";
 
 export function CheckScreen({
-  understood,
+  task,
   working,
   onRight,
   onWrong,
 }: {
-  understood: Understood;
+  task: SavedTask;
   working: boolean;
   onRight: () => void;
   onWrong: () => void;
 }) {
-  const rows: [string, string | null][] = [
-    ["Who asked", understood.askedBy?.name ?? null],
-    ["What", understood.summary],
-    ["By when", understood.dueSpoken ?? "Not said"],
-    ["In the way", understood.blocker ?? "Nothing"],
+  const { askedBy, summary, dueSpoken, blocker } = task.understood;
+  const parts = splitDate(summary);
+  const list = fullList(task);
+  const rows: [label: string, value: string | null, style?: string][] = [
+    ["Who asked", askedBy?.name ?? null],
+    ["What", parts?.what ?? summary],
+    ...(list ? [["Full list", list, "break-words whitespace-pre-wrap"] as [string, string, string]] : []),
+    ["By when", parts?.when ?? dueSpoken ?? "Not said"],
+    ...(blocker ? [["In the way", blocker] as [string, string]] : []),
   ];
   return (
     <Screen
@@ -33,10 +38,10 @@ export function CheckScreen({
       <h1 className={titleStyle}>Is this right?</h1>
       <Card>
         <dl className="flex flex-col gap-4">
-          {rows.map(([label, value]) => (
+          {rows.map(([label, value, style = quoteStyle]) => (
             <div key={label}>
               <dt className="text-soft">{label}</dt>
-              <dd className={quoteStyle}>{value}</dd>
+              <dd className={style}>{value}</dd>
             </div>
           ))}
         </dl>
