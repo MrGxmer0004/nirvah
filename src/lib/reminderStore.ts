@@ -101,7 +101,8 @@ export async function sendOneNow(phoneKey: string, id: string, send: Send): Prom
   if (!address || !task) throw gone();
   const used = await database().count(KEYS.now(phone), 2 * DAY_SECONDS);
   if (used > NOW_A_DAY) throw new StoreError("You have had three today. Try again tomorrow.", 429);
-  const asked = [{ ...task, sentCount: 0, dayAlertFor: null }];
+  // Always due, but after an evening alert it is no longer the first one.
+  const asked = [{ ...task, sentCount: Math.min(task.sentCount, 1), dayAlertFor: null }];
   const picked = alertFor(asked, "promised_day") ?? alertFor(asked, "evening");
   if (picked && !(await send(JSON.parse(address) as PushAddress, picked.alert))) {
     await forgetPhone(phone);

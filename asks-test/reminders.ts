@@ -111,10 +111,12 @@ test("two evenings, then silence until the task changes", async () => {
   await ran("evening");
   const [first, ...more] = got(phone);
   assert.deepEqual([more.length, first.title, first.url], [0, "Shaam ki yaad: Mummy", "/#a"]);
-  assert.ok(first.body.endsWith("Collect the glasses by Saturday"), first.body);
+  assert.equal(first.body, "Raaste mein ho toh Mummy ka samaan le aana.");
   evening(1);
   await ran("evening");
-  assert.equal(got(phone).length, 1);
+  const [second, ...others] = got(phone);
+  assert.equal(others.length, 0);
+  assert.ok(second.body.endsWith(": Collect the glasses by Saturday"), second.body);
   evening(2);
   await ran("evening");
   assert.equal(got(phone).length, 0);
@@ -274,6 +276,25 @@ test('"Send me one now" works three times a day, and leaves the two evenings alo
   }
   assert.equal(got(phone).length, 2);
   assert.deepEqual(await status(send(phone, "a", { action: "now" }), 200), { left: 2 }, "after two ignored ones, a test still works");
+});
+
+test('"Send me one now" keeps the first-evening line for a task that has had no evening alert', async () => {
+  evening(0);
+  await status(on(phone, "a"), 200);
+  const now = async () => {
+    await status(send(phone, "a", { action: "now" }), 200);
+    return got(phone)[0].body;
+  };
+  const first = "Raaste mein ho toh Mummy ka samaan le aana.";
+  assert.equal(await now(), first);
+  await ran("evening");
+  assert.equal(got(phone)[0].body, first, "a test does not use it up");
+  for (const day of [1, 2]) {
+    evening(day);
+    assert.notEqual(await now(), first);
+    await ran("evening");
+    got(phone);
+  }
 });
 
 test("a finished task is deleted, and the phone's address with the last one", async () => {

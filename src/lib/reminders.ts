@@ -1,4 +1,4 @@
-import { GROUP_LINES, REMINDER_LINES } from "./reminderLines";
+import { GROUP_LINES, REMINDER_LINES, TASK_LINES, WHEN_LINES } from "./reminderLines";
 
 // Only the words and the rules. Nothing here sends or saves anything.
 
@@ -73,6 +73,88 @@ function isDue(task: ReminderTask, kind: ReminderKind, today: string): boolean {
   return dayOf(task.promisedAt) === today && task.dayAlertFor !== task.promisedAt;
 }
 
+/** Which of the extra lines are true for this alert. */
+function whenLines({ name, promisedAt }: ReminderTask, kind: ReminderKind, now: Date): (keyof typeof WHEN_LINES)[] {
+  const day = dayOf(promisedAt);
+  const daysAway = day ? (Date.parse(day) - Date.parse(indiaDay(now))) / 86_400_000 : null;
+  const isTrue: Record<keyof typeof WHEN_LINES, boolean> = {
+    papa: /^(papa|dad|daddy)$/i.test(name.trim()),
+    noHurry: daysAway === null || daysAway >= 2,
+    timePassed: kind === "evening" && day !== null && Date.parse(promisedAt!) < now.getTime(),
+    promisedDay: kind === "promised_day",
+  };
+  return (Object.keys(isTrue) as (keyof typeof WHEN_LINES)[]).filter((key) => isTrue[key]);
+}
+
+// ---- What kind of task is it? Every doubt means no, because an ordinary line always fits. ----
+
+const DO_IT = "(?:bring|buy|get|collect|pick|fetch|call|phone|pay|book|send|return|give|take|drop|submit|finish|complete|fill|tell|ask|remind|clean|fix|order|print|help|go|visit|see|check|make|do|wash|cook|cancel)";
+const TWO_JOBS = new RegExp(`[;&]|\\.\\s|(?:\\b(?:and|then|or|but)|,)\\s+(?:then\\s+|also\\s+)?${DO_IT}\\b`, "i");
+/** After the thing itself: the end, or a time, a place or a reason. Not "bill receipt" and not "bill and rent". */
+const END = "(?=[.!]?$|,?\\s+(?:by|before|on|at|in|this|next|today|tonight|tomorrow|now|online|for|of|from|to|after|when|with|every|daily|regularly|about|back)\\b)";
+/** After an outing for someone's health: the end or a time. "See the doctor about the rent" is something else. */
+const THEN = "(?=[.!]?$|,?\\s+(?:by|before|on|at|in|this|next|today|tonight|tomorrow|now|after|with|every|daily|regularly)\\b|\\s+for (?:\\d+|an?|her|his|the) (?:minutes|mins|hour|check-?up)\\b)";
+const NOT_GOODS = /\b(bills?|forms?|documents?|papers?|receipts?|tickets?|reports?|results?|certificates?|photos?|money|cash|rent|fees?|payments?|donations?|signatures?|feedback|data|info|information|details|attendance|names|responses|garbage|trash|rs|online|amazon|flipkart|recharge|subscription|insurance|shares|stocks|house|flat|plot|plan)\b|₹/i;
+const PEOPLE = /\b(mummy|mumma|mom|papa|dad|daddy|dadi|dada|nani|nana|bua|chacha|chachi|mama|mami|mausi|tai|didi|bhaiya|bhai|uncle|aunty|aunt|mother|father|grand(?:mother|father|ma|pa)|parents?|wife|husband|son|daughter|kids?|child|children|baby|brother|sister|cousin|friends?|guests?|him|them|everyone|someone|driver|doctor|plumber|electrician|tailor|maid|cook|teacher|sir|madam|boss|neighbou?rs?|students?|dog|cat)\b(?!['’]s)/i;
+const PERSON = /^(\p{Lu}[\p{L}\p{M}]*|her|him|them|(her|his|my|your) \p{Ll}+)$/u;
+const CHECK_UP = "(?:(?:for|an?|the|her|his|their|your|my|full|body|health|medical|eye|dental|heart|sugar|bp|blood|routine|regular|yearly|annual|monthly|doctor|\\S+'s) )*check[- ]?ups?";
+const AT_HOME = /^(mummy|mumma|mom|papa|dad|daddy|dadi|dada|nani|nana|didi|bhaiya|bhai)$/i;
+const GROCERIES = /\b(milk|bread|eggs?|butter|curd|dahi|paneer|vegetables?|veggies|sabzi|fruits?|bananas?|onions?|potatoes|tomatoes|rice|atta|flour|dal|sugar|salt|oil|tea|coffee|biscuits|snacks|sweets|groceries|ration)\b/i;
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The kinds of task this one surely is. The summary is one English line that starts with what to do. */
+function kindsOf(task: ReminderTask): (keyof typeof TASK_LINES)[] {
+  const summary = task.summary.replace(/’/g, "'").replace(/\s+/g, " ").trim().replace(/^please\s+/i, "");
+  if (TWO_JOBS.test(summary)) return [];
+  const asker = escaped(task.name.replace(/’/g, "'").replace(/\s+/g, " ").trim());
+  const starts = (pattern: string) => new RegExp(`^(?:${pattern})`, "i").test(summary);
+  const oneThing = !/\b(and|or)\b/i.test(summary);
+
+  // "Collect the glasses", "Bring Mummy's shawl home". A name on its own ("Pick up Bua") is a person, not a thing.
+  const [, verb = "", things = ""] = summary.match(/^(collect|pick up|fetch|bring|buy|get)\s+(.+)$/i) ?? [];
+  const does = verb.toLowerCase();
+  const rest = things.replace(/^(back|home)\s+/i, "");
+  const areGoods = /^(\p{Ll}|\d|(A|The|Some)\s|[\p{L}\p{M}]+( [\p{L}\p{M}]+)?'s\s)/u.test(rest) && !NOT_GOODS.test(things)
+    && !PEOPLE.test(things.replace(new RegExp(`\\b(for|to) ${asker}\\b`, "i"), "")) && !/\bto\s+(?!home\b)/i.test(things.replace(new RegExp(`\\bto ${asker}\\b`, "i"), ""));
+  const others = things.replace(new RegExp(`\\b(for )?${asker}('s)?(?![\\p{L}\\p{M}])`, "giu"), "");
+  const forAsker = !/'s\s|\b(my|your)\b|\bfor (?!(dinner|lunch|breakfast|home|the|a|her|him|them|tomorrow|today|\d)\b)/i.test(others);
+  const saysAsker = others !== things || /\b(her|his)\b/i.test(things);
+  const elsewhere = /\b(office|school|college|hostel|car|bike|scooter)\b/i.test(things);
+  const getsHome = /\bhome\b/i.test(things) && !/\b(at|from|for) home\b/i.test(things);
+
+  const is: Record<keyof typeof TASK_LINES, boolean> = {
+    // A teacher's "Bring a notebook" is not the teacher's thing, so there it has to say so.
+    collect: areGoods && forAsker && !/^the (phone|call)\b/i.test(things) && (["collect", "pick up", "fetch"].includes(does) || (does === "bring" && (saysAsker || /\bfrom (?!home\b)/i.test(things)))),
+    callAsker: oneThing && starts(`(?:(?:video )?call|phone|ring)(?: back)? (?:me|(?:the )?${asker})${END}(?! to\\b)|give (?:me|${asker}) a (?:video )?call${END}`),
+    electricityBill: oneThing && starts(`pay (?:(?:the|this|last|our|her|his|their|my|home|house|monthly|pending|\\S+'s) )*(?:electricity|electric|bijli|light) bill${END}`),
+    bringHome: areGoods && !elsewhere && !/\bfor (?!(dinner|lunch|breakfast|home|the|a|her|him|them|tomorrow|today|\d)\b)/i.test(others)
+      && (does === "buy" || does === "bring" ? getsHome || GROCERIES.test(things) || (does === "buy" && AT_HOME.test(task.name.trim())) : does === "get" && GROCERIES.test(things) && !/\w+ed\b/i.test(things)),
+    ticket: oneThing && starts(
+      `(?:book|reserve) (?:(?!(?:to|for|from|near|at|cab|taxi|auto|hotel|room)\\b)\\S+ ){0,4}?(?:(?:train|bus|flight|plane|air) (?:tickets?|seats?)|(?:train|flight))${END}`
+      + `|(?:book|reserve) (?:(?!(?:to|for|from|near|at|movie|film|concert|match)\\b)\\S+ ){0,3}?tickets? (?:for|on) (?:a|the) (?:train|bus|flight)${END}`),
+    health: oneThing && !/\b(dog|cat|pet|puppy|vet|car|bike|scooter|cycle|vehicle|laptop|computer|phone|ac|fridge|tv|machine)\b/i.test(summary) && (
+      starts(
+        `(?:go|get|book|schedule|have|attend) ${CHECK_UP}${THEN}`
+        + `|(?:visit|see|consult|go to) (?:(?:the|a|her|his|their|your|my) )?(?:family |eye )?(?:doctor|dentist|physiotherapist)(?:'s clinic)?${THEN}`
+        + `|(?:book|schedule|attend|go for|keep) (?:(?:the|a|an|her|his|their|your|my|\\S+'s) )*(?:doctor|dentist)(?:'s)? (?:appointment|visit)(?: for \\S+)?${THEN}`
+        + `|(?:exercise|(?:do|get) (?:some|daily|morning) exercise|do (?:some )?yoga|work out|go to the gym|go for (?:a|an|her|his|your) (?:(?:morning|evening|daily) )?(?:walk|run|jog))${THEN}`)
+      || PERSON.test(summary.match(new RegExp(`^(?:take|accompany) (.+?) (?:to (?:(?:the|a|her|his|their|your|my) )?(?:eye )?(?:doctor|dentist)|${CHECK_UP})${THEN}`, "i"))?.[1] ?? "")
+    ),
+  };
+  return (Object.keys(is) as (keyof typeof TASK_LINES)[]).filter((key) => is[key]);
+}
+
+/** The line for one task. A line about its own kind of task comes first, on its first evening only. */
+function lineFor(task: ReminderTask, kind: ReminderKind, mood: Mood, now: Date, seed: string): string {
+  if (kind === "evening" && task.sentCount === 0) {
+    const fitting = kindsOf(task).map((key) => TASK_LINES[key]).filter((one) => task.mood === "surprise" || one.mood === mood);
+    if (fitting.length > 0) return pick(fitting, `line ${seed}`).line;
+  }
+  const extra = whenLines(task, kind, now).map((key) => WHEN_LINES[key]).filter((one) => one.mood === mood);
+  return pick([...REMINDER_LINES[mood], ...extra.map(({ line }) => line)], `line ${seed}`);
+}
+
 /** The one alert to send now, or null. Never more than one, whatever the number of tasks. */
 export function pickReminder(
   tasks: ReminderTask[], kind: ReminderKind, now: Date,
@@ -90,7 +172,7 @@ export function pickReminder(
   const taskIds = due.map(({ id }) => id);
   if (due.length > 1) return { title, body: fill(GROUP_LINES[mood], { names: whoIsWaiting(due, MAX_NAME - 6) }), taskIds };
 
-  const line = pick(REMINDER_LINES[mood], `line ${seed}`);
+  const line = lineFor(task, kind, mood, now, seed);
   const name = shorten(task.name, MAX_NAME);
   const room = MAX_BODY - fill(line, { name, task: "" }).length;
   return { title, body: fill(line, { name, task: shorten(task.summary, room) }), taskIds };
