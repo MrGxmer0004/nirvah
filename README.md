@@ -10,7 +10,7 @@ Sarvam Year End Hackathon, track: Stop Procrastinating
 
 ![Four screens from the live app: the spoken request as text, the task it found, the message to approve, and the voice reply for Mummy](docs/how-it-works.png)
 
-These screens are from one real run on the live app on 26 December. The speaker in that test was a computer voice. The app has a new green look since then, but the steps are the same.
+These are the app's screens on 27 December, with real answers from Sarvam. For this run the request was typed in. On a phone that can share files, the last screen also has **Send voice note**.
 
 ## The problem
 
@@ -74,7 +74,9 @@ Nirvah uses no other AI provider. Speech to text, language understanding, photo 
 | **Mayura** | Puts the reply into nine more Indian languages | Its modern colloquial mode reads like everyday speech. Our code checks that every name and number survived, and keeps the English reply if one did not. | [`translate.ts`](src/lib/translate.ts) |
 | **Bulbul v4 Flash** | Speaks the reply | It has a voice for each of the 11 languages. For Hindi, we listened to four voices and picked Simran, which sounded the warmest and most natural. | [`speak.ts`](src/lib/speak.ts) |
 
-**Here is what came back in the run above:**
+**Prism is next.** [Sarvam Prism](https://github.com/MrGxmer0004/nirvah/blob/prakhar/prism/src/lib/checkReply.ts) will give each reply about a helper a second look: does it say something is done when the helper has only agreed? In our test it was right on all 11 helper replies. The check and its test set are on the `prakhar/prism` branch, and are not in the live app yet.
+
+**Here is what came back in a spoken run on the live app on 26 December.** The speaker was a computer voice.
 
 | Step | Real output |
 |---|---|
