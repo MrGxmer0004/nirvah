@@ -10,12 +10,13 @@ export interface DraftStep {
 }
 
 export interface Understood {
-  hasRequest: boolean;        // false when nobody asked the user for anything
-  askedBy: Asker | null;
-  summary: string;            // "BP medicine refill before Saturday"
+  hasRequest: boolean;        // false when there is nothing to do, or it is the user's own wish
+  askedBy: Asker | null;      // null with hasRequest true: a task, but nobody is said to have asked
+  summary: string;            // "BP medicine refill before Saturday", or "" when it isn't clear what to do
   dueSpoken: string | null;   // date words exactly as spoken
   blocker: string | null;     // "Papa is away", or null
   steps: DraftStep[];         // at most 3
+  mentioned?: string[];       // people named in a recap that doesn't say who asked
   sensitive?: boolean;        // true when an ask wants an OTP, PIN, password or money sent
 }
 

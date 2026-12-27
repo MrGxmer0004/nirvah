@@ -92,6 +92,8 @@ for (const row of ics.split("\r\n")) assert.ok(new TextEncoder().encode(row).len
 assert.ok(ics.replaceAll("\r\n ", "").includes("SUMMARY:Mummy: Buy milk\\, eggs\\; and bread from the shop."));
 const uid = (text: string) => text.match(/UID:.*/)![0];
 assert.equal(uid(ics), uid(calendarFile({ name: "Mummy", summary: "Buy milk, eggs; and bread\nfrom the shop. दवाई भी शनिवार से पहले लानी है, और बिल भी भरना है।", promisedAt: "2026-12-28T12:30:00Z" })));
+// The user's own idea has no name in front of it.
+assert.match(calendarFile({ name: "", summary: "Call the bank", promisedAt: "2026-12-28T12:30:00Z" }), /\r\nSUMMARY:Call the bank\r\n/);
 
 const [option] = process.argv.slice(2);
 if (option === "lines") {

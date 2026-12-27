@@ -13,7 +13,9 @@ import { GET as status } from "../src/app/api/status/[statusCode]/route";
 import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
 import { fullText, shownTopic, splitDate } from "../src/lib/shownTask";
 import { suggestTime } from "../src/lib/suggestTime";
-import { wholeDue } from "../src/lib/understand";
+import { NO_ANSWERS, whatIsMissing, withAnswers } from "../src/lib/clarify";
+import type { Understood } from "../src/lib/types";
+import { onlyToBeTold, wholeDue } from "../src/lib/understand";
 import { understandAsk } from "../src/lib/understandAsk";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
@@ -487,6 +489,70 @@ test("the date words keep the clock time and the small word that were said with 
   assert.equal(wholeDue("Thursday", "send her the trip photos by Thursday, but"), "by Thursday");
   assert.equal(wholeDue("Sunday ko", "Sunday ko aa jana, kal nahi"), "Sunday ko");
   assert.equal(wholeDue("Saturday", "Meet me on Saturday"), "Saturday");
+});
+
+test("a missing detail is asked for, one at a time, and never called nothing to do", async () => {
+  const realFetch = globalThis.fetch;
+  let answer: object = {};
+  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
+  process.env.SARVAM_API_KEY = "test";
+  const step = (to: string) => ({ purpose: "main", to, text: "Kal tak kar loge?" });
+  const model = (changes: object) => {
+    answer = { hasRequest: true, askedBy: null, summary: "", dueSpoken: null, blocker: null, steps: [], ...changes };
+  };
+  const tell = async (transcript: string, askedBy?: string) => {
+    const found = await read<Understood>(await understand(post({ transcript, askedBy })));
+    return { ...found, missing: whatIsMissing(transcript, found) };
+  };
+  const TANISHQ = "Remind tanishq to complete his homework at 4pm tomorrow";
+  try {
+    // The model says that Tanishq asked, but the recap only says to remind him.
+    const homework = { askedBy: { name: "Tanishq", relation: "friend" }, summary: "Remind Tanishq to complete his homework", dueSpoken: "at 4pm tomorrow", steps: [step("Tanishq")] };
+    model(homework);
+    const first = await tell(TANISHQ);
+    assert.deepEqual([first.askedBy, first.missing, first.mentioned, first.dueSpoken], [null, "asker", ["Tanishq"], "at 4pm tomorrow"]);
+
+    // The user's answer goes in front of their own words, and is not overruled.
+    const recap = withAnswers(TANISHQ, { ...NO_ANSWERS, askedBy: "Tanishq" });
+    assert.equal(recap, `Tanishq asked me to do this: ${TANISHQ}`);
+    const second = await tell(recap, "Tanishq");
+    assert.deepEqual([second.askedBy, second.missing, second.mentioned], [{ name: "Tanishq", relation: "friend" }, null, undefined]);
+    assert.equal((await tell(withAnswers(TANISHQ, { ...NO_ANSWERS, askedBy: "Mummy" }), "Mummy")).askedBy?.name, "Mummy");
+
+    // A thing that is someone's still means that they asked.
+    model({ askedBy: { name: "Bua", relation: "family" }, summary: "Return Bua's cooker on Sunday", dueSpoken: "Sunday ko" });
+    const cooker = await tell("Bua ka cooker Sunday ko lautana hai");
+    assert.deepEqual([cooker.askedBy, cooker.missing], [{ name: "Bua", relation: "family" }, null]);
+
+    // No verb, no task. And a model that gives up does not end the talk.
+    model({ summary: "Homework" });
+    assert.equal((await tell("homework")).missing, "asker");
+    assert.equal((await tell("Mummy asked me to do this: homework", "Mummy")).missing, "task");
+    model({ hasRequest: false });
+    for (const words of ["homework", "kal 4 baje", TANISHQ, "Riya ko bolna hai ki class cancel hai", "रिया को बताना है कि आज class cancel है"]) {
+      assert.equal((await tell(words)).missing, "asker", words);
+    }
+    const known = await tell("Mummy asked me to do this: kal 4 baje", "Mummy");
+    assert.deepEqual([known.askedBy, known.missing], [{ name: "Mummy", relation: "parent" }, "task"]);
+    assert.equal(withAnswers("kal 4 baje", { askedBy: "Mummy", task: "Collect her glasses." }), "Mummy asked me to do this: Collect her glasses. kal 4 baje");
+
+    assert.equal((await tell("Kal subah mujhe station jaana hai, toh mere liye ek cab book kar do na")).missing, "own");
+    assert.equal((await tell("Nahi, bas aise hi baat hui. Mummy pooch rahi thi khana khaya ki nahi, aur bata rahi thi ki Riya ka result achha aaya.")).missing, "nothing");
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("someone to be told is not the one who asked", () => {
+  for (const [name, words] of [
+    ["Tanishq", "Remind tanishq to complete his homework"], ["Riya", "Riya ko bolna hai ki class cancel hai"],
+    ["Riya", "रिया को बोलना है कि class cancel है"], ["Mummy", "मम्मी को बता देना"], ["Aman", "Send a message to Aman about the match"],
+  ]) assert.equal(onlyToBeTold(name, words), true, words);
+  for (const [name, words] of [
+    ["Bua", "Bua ka cooker lautana hai"], ["Tanishq", "Tanishq asked me to remind him"], ["Rohan", "Rohan ne bola Aman ko batana"],
+    ["Mummy", "Mummy asked me to remind Tanishq"], ["Papa", "Papa ko chashma chahiye, Kabir ko bolna"],
+  ]) assert.equal(onlyToBeTold(name, words), false, words);
 });
 
 test("a date is shown once, and only taken off the end", () => {

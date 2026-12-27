@@ -115,9 +115,10 @@ function fold(line: string): string {
   return rows.join("\r\n ");
 }
 
-/** The text of an .ics calendar file for one task. */
+/** The text of an .ics calendar file for one task. The name is empty for the user's own idea. */
 export function calendarFile(task: { name: string; summary: string; promisedAt: string }): string {
   const start = new Date(task.promisedAt);
+  const title = icsText(task.name ? `${task.name}: ${task.summary}` : task.summary);
   // The Z means UTC, so every phone shows it in its own time zone.
   return [
     "BEGIN:VCALENDAR",
@@ -130,10 +131,10 @@ export function calendarFile(task: { name: string; summary: string; promisedAt: 
     `DTSTAMP:${icsTime(new Date())}`,
     `DTSTART:${icsTime(start)}`,
     `DTEND:${icsTime(new Date(start.getTime() + 30 * 60 * 1000))}`,
-    `SUMMARY:${icsText(`${task.name}: ${task.summary}`)}`,
+    `SUMMARY:${title}`,
     "BEGIN:VALARM",
     "ACTION:DISPLAY",
-    `DESCRIPTION:${icsText(`${task.name}: ${task.summary}`)}`,
+    `DESCRIPTION:${title}`,
     "TRIGGER:-PT1H",
     "END:VALARM",
     "END:VEVENT",

@@ -131,33 +131,57 @@ export function wholeDue(due: string, words: string): string {
   return said ? said[0] : due;
 }
 
-function checkUnderstood(value: unknown, transcript: string): Understood {
+const TELL = /^(remind|tell|inform|message|msg|text|call|phone|ping)$/i;
+const TELL_LATER = /^(bol|bata|keh|kah|yaad|remind|inform|message|msg|call|phone)|^(बोल|बता|कह|याद|फोन|फ़ोन|कॉल|मैसेज)/i;
+
+/** Is every mention of this person in "remind Tanishq" or "Riya ko bolna hai"? Then nobody said that they asked. */
+export function onlyToBeTold(name: string, transcript: string): boolean {
+  const words = transcript.split(/[^\p{L}\p{M}]+/u).filter(Boolean);
+  const [first] = name.split(/\s+/);
+  const isName = (word: string) =>
+    word.toLowerCase() === first.toLowerCase()
+    || (PARENT_WORDS.test(name) && PARENT_WORDS.test(word))
+    || (NOT_ROMAN.test(word + first) && skeleton(first) !== "" && skeleton(word) === skeleton(first));
+  const mentions = words.flatMap((word, i) => (isName(word) ? [i] : []));
+  return mentions.length > 0 && mentions.every((i) => {
+    if (TELL.test(words[i - 1] ?? "") || (/^to$/i.test(words[i - 1] ?? "") && TELL.test(words[i - 2] ?? ""))) return true;
+    if (!/^(ko|को)$/i.test(words[i + 1] ?? "")) return false;
+    const rest = words.slice(i + 2, i + 8);
+    const next = rest.findIndex((word) => /^(ko|को)$/i.test(word));
+    return rest.slice(0, next < 0 ? undefined : next).some((word) => TELL_LATER.test(word));
+  });
+}
+
+function checkUnderstood(value: unknown, transcript: string, askedBy: string): Understood {
   if (typeof value !== "object" || value === null) throw unreadable();
   const raw = value as Record<string, unknown>;
   if (typeof raw.hasRequest !== "boolean") throw unreadable();
-  if (!raw.hasRequest) return NO_REQUEST;
-
   const asker = raw.askedBy as Record<string, unknown> | null;
-  const name = text(asker?.name);
-  const summary = text(raw.summary);
-  // No asker, no task. The model said there is a request, so let it try again.
-  if (!name || !summary) throw unreadable();
-  if (!wasSpoken(name, transcript)) {
-    throw new SarvamError("Nirvah could not tell who asked. Add their name.", true);
-  }
+  const found = text(asker?.name).replace(/^(my|mera|meri|mere)\s+(?=\S)/i, "").replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
+  // The user's own answer counts for more than the model's guess.
+  const name = askedBy || (found && wasSpoken(found, transcript) && !onlyToBeTold(found, transcript) ? found : "");
+  const person = name ? { name, relation: checkRelation(name, asker?.relation) } : null;
+  if (!raw.hasRequest) return askedBy ? { ...NO_REQUEST, hasRequest: true, askedBy: person } : NO_REQUEST;
+
+  // "Homework" alone doesn't say what to do. The app asks.
+  const said = text(raw.summary);
+  const summary = /\s/.test(said) ? said : "";
 
   const blocker = text(raw.blocker) || null;
   const due = wholeDue(romanEnding(text(raw.dueSpoken)), transcript);
   // Speech arrives partly in Devanagari, and the model may answer in Roman letters.
   const dueWasSpoken = NOT_ROMAN.test(transcript) || transcript.toLowerCase().includes(due.toLowerCase());
 
+  const steps = checkSteps(raw.steps, transcript, name, blocker !== null);
+  const mentioned = person ? [] : steps.map(({ to }) => to).filter((to) => !IS_SHOP.test(to));
   return {
     hasRequest: true,
-    askedBy: { name, relation: checkRelation(name, asker?.relation) },
+    askedBy: person,
     summary,
     dueSpoken: due && dueWasSpoken ? due : null,
     blocker,
-    steps: checkSteps(raw.steps, transcript, name, blocker !== null),
+    steps,
+    ...(mentioned.length ? { mentioned } : {}),
   };
 }
 
@@ -197,25 +221,28 @@ export function findProblems({ dueSpoken, steps }: Understood): string[] {
   return problems;
 }
 
-async function ask(transcript: string, followUp?: ChatMessage[]) {
+async function ask(transcript: string, askedBy: string, followUp?: ChatMessage[]) {
   const answer = await chatJson(UNDERSTAND_SYSTEM_PROMPT, transcript, "understood", UNDERSTOOD_SCHEMA, followUp);
-  const understood = checkUnderstood(answer, transcript);
+  const understood = checkUnderstood(answer, transcript, askedBy);
   return { answer, understood, problems: findProblems(understood) };
 }
 
-/** Never calls Sarvam more than twice, and never waits: a rate limit goes straight to the user. */
-export async function understandRecap(transcript: string): Promise<Understood> {
+/**
+ * Never calls Sarvam more than twice, and never waits: a rate limit goes straight to the user.
+ * askedBy is the user's own answer to "Who asked you?", when the app had to ask.
+ */
+export async function understandRecap(transcript: string, askedBy = ""): Promise<Understood> {
   let first: Awaited<ReturnType<typeof ask>>;
   try {
-    first = await ask(transcript);
+    first = await ask(transcript, askedBy);
   } catch (error) {
-    if (error instanceof SarvamError && error.canRetry) return (await ask(transcript)).understood;
+    if (error instanceof SarvamError && error.canRetry) return (await ask(transcript, askedBy)).understood;
     throw error;
   }
   if (first.problems.length === 0) return first.understood;
 
   try {
-    const second = await ask(transcript, [
+    const second = await ask(transcript, askedBy, [
       { role: "assistant", content: JSON.stringify(first.answer) },
       { role: "user", content: `Fix only this and return the whole JSON again:\n- ${first.problems.join("\n- ")}` },
     ]);
