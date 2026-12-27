@@ -6,6 +6,7 @@ import { GET as askPage } from "../src/app/api/ask-page/[askCode]/route";
 import { POST as answer } from "../src/app/api/asks/[id]/route";
 import { GET as list, POST as send } from "../src/app/api/asks/route";
 import { POST as makeOwner } from "../src/app/api/owner/route";
+import { POST as makeReply } from "../src/app/api/reply/route";
 import { POST as readPhoto } from "../src/app/api/read-photo/route";
 import { POST as understand } from "../src/app/api/understand/route";
 import { GET as status } from "../src/app/api/status/[statusCode]/route";
@@ -15,7 +16,7 @@ import { suggestTime } from "../src/lib/suggestTime";
 import { understandAsk } from "../src/lib/understandAsk";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
-import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, newTask, taskFromAsk, taskState, topicOf, type SavedTask } from "../src/lib/tasks";
+import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, newTask, replyForPage, taskFromAsk, taskState, topicOf, type SavedTask } from "../src/lib/tasks";
 
 // These tests write asks, so they must never reach a real database.
 for (const [name, value] of Object.entries(process.env)) {
@@ -269,6 +270,42 @@ test("a voice says only the saved reply of a done ask, and is made once", async 
     await read(await tap(await finished("ta-IN", "அம்மா, வேலை முடிந்தது.")));
     await read(await tap(await finished("ta-IN", "Amma, it is done.")));
     assert.deepEqual(spoken.slice(1).map((one) => one.language_code), ["ta-IN", "en-IN"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("a Hindi reply is in Devanagari on the asker's page, and in Roman letters for the user", async () => {
+  const realFetch = globalThis.fetch;
+  process.env.SARVAM_API_KEY = "not-a-real-key";
+  const answer = { roman: "Mummy, aapka form jama kar diya hai.", devanagari: "मम्मी, आपका फ़ॉर्म जमा कर दिया है।" };
+  const spoken: string[] = [];
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes("api.sarvam.ai")) return realFetch(url, init);
+    if (String(url).includes("text-to-speech")) {
+      spoken.push(JSON.parse(String(init?.body)).text);
+      return Response.json({ audios: ["bXAz"] });
+    }
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
+  };
+  try {
+    const { ownerKey, askCode } = await newOwner();
+    const statusCode = await sendAsk(askCode, { text: "Form bhar dena" });
+    const [{ id }] = await asksOf(ownerKey);
+    const { ask: accepted } = await read<{ ask: OwnerAsk }>(await act(ownerKey, id, { action: "accept" }));
+    const task = markDoneByUser(taskFromAsk(accepted));
+    const reply = await read<{ text: string; spoken: string }>(
+      await makeReply(post({ askedBy: task.understood.askedBy, confirmedFacts: confirmedFacts(task), language: task.language })),
+    );
+    assert.deepEqual([reply.text, reply.spoken], [answer.roman, answer.devanagari]);
+    const made: SavedTask = { ...task, replyText: reply.text, replySpoken: reply.spoken };
+    await read(await act(ownerKey, id, { action: "done", replyText: replyForPage(made) }));
+    assert.equal((await read(await statusOf(statusCode))).replyText, answer.devanagari);
+    await read(await voice(post({}), { params: Promise.resolve({ statusCode }) }));
+    assert.deepEqual(spoken, [answer.devanagari, answer.devanagari]);
+    // A reply saved before this, or in a language with one script, is shown as it is.
+    assert.equal(replyForPage({ ...task, replyText: "Ho gaya." }), "Ho gaya.");
   } finally {
     globalThis.fetch = realFetch;
     delete process.env.SARVAM_API_KEY;

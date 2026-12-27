@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { post, problemText } from "@/lib/api";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
-import { confirmedFacts, type SavedTask } from "@/lib/tasks";
+import { confirmedFacts, replyForPage, type SavedTask } from "@/lib/tasks";
 import { Spinner } from "./icons";
 import { ReplyCard } from "./ReplyCard";
 import { SendReply } from "./SendReply";
 import { Button, Problem, fieldStyle, quoteStyle, titleStyle } from "./ui";
 
-interface Reply { text: string; original: string; translated: boolean; audioBase64: string | null }
+interface Reply { text: string; spoken: string; original: string; translated: boolean; audioBase64: string | null }
 
 // Replies made since the page opened. Playing or switching back never calls the API again.
 const made = new Map<string, Reply>();
@@ -25,7 +25,7 @@ export function TellScreen({
   task: SavedTask;
   onChange: (change: Partial<SavedTask>) => void;
   telling: boolean;
-  onTold: (replyText: string | null) => void;
+  onTold: () => void;
 }) {
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState("");
@@ -34,6 +34,8 @@ export function TellScreen({
   const key = `${task.id}:${task.language}`;
   const reply = made.get(key);
   const replyText = reply?.text ?? task.replyText;
+
+  const onPage = replyForPage(task);
 
   async function make() {
     if (working || !asker) return;
@@ -46,7 +48,7 @@ export function TellScreen({
         language: task.language,
       });
       made.set(key, answer);
-      onChange({ replyText: answer.text });
+      onChange({ replyText: answer.text, replySpoken: answer.spoken });
     } catch (error) {
       setProblem(problemText(error));
     } finally {
@@ -68,7 +70,8 @@ export function TellScreen({
             onChange={(event) => {
               const language = event.target.value as AskLanguage;
               setProblem("");
-              onChange({ language, replyText: made.get(`${task.id}:${language}`)?.text ?? null });
+              const before = made.get(`${task.id}:${language}`);
+              onChange({ language, replyText: before?.text ?? null, replySpoken: before?.spoken ?? null });
             }}
           >
             {LANGUAGES.map((code) => <option key={code} value={code}>{LANGUAGE_NAMES[code]}</option>)}
@@ -88,8 +91,9 @@ export function TellScreen({
             audioBase64={reply.audioBase64}
             toldLabel={telling ? "Saving…" : task.askId ? `Show it on ${asker.name}'s page` : "Told them"}
             working={telling}
-            onTold={() => onTold(reply.text)}
+            onTold={onTold}
           />
+          {task.askId && onPage && onPage !== reply.text && <p className="text-soft">On {asker.name}&apos;s page: <span lang="hi">{onPage}</span></p>}
           {reply.original !== reply.text && <p className="text-soft">In English: {reply.original}</p>}
         </>
       ) : (
@@ -100,7 +104,7 @@ export function TellScreen({
           </Button>
         </>
       )}
-      {replyText && <SendReply key={replyText} name={asker.name} text={replyText} onSent={() => onTold(replyText)} />}
+      {replyText && <SendReply key={replyText} name={asker.name} text={replyText} onSent={onTold} />}
     </div>
   );
 }

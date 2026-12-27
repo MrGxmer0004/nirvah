@@ -39,5 +39,5 @@ export async function POST(request: Request) {
     console.error("Voice failed.", error);
     return null;
   });
-  return Response.json({ text: reply.text, original: reply.original, translated: reply.translated, audioBase64 });
+  return Response.json({ text: reply.text, spoken: reply.spoken, original: reply.original, translated: reply.translated, audioBase64 });
 }

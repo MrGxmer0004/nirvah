@@ -6,7 +6,7 @@ import { dayAndTime } from "@/lib/indiaTime";
 import { fullText, shownTopic } from "@/lib/shownTask";
 import { updateAskOf } from "@/lib/useAsks";
 import { changeTask, openTask } from "@/lib/taskStore";
-import { closeTask, markDoneByUser, mustCheckFirst, taskState, topicOf, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
+import { closeTask, markDoneByUser, mustCheckFirst, replyForPage, taskState, topicOf, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
 import { CalendarButton } from "./CalendarButton";
 import { ArrowLeftIcon, ClockIcon, TickIcon } from "./icons";
 import { EditMessage, MessageCard } from "./MessageCard";
@@ -90,7 +90,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
           task={task}
           telling={working}
           onChange={(change) => changeTask(task.id, (current) => ({ ...current, ...change }))}
-          onTold={finish}
+          onTold={() => finish(replyForPage(task))}
         />
         {problem && <Problem>{problem}</Problem>}
       </>

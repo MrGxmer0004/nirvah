@@ -16,6 +16,7 @@ export interface SavedTask {
   steps: SavedStep[];
   language: AskLanguage;      // reply language, "hi-IN" unless the user changes it
   replyText: string | null;   // audio stays in page memory, never in storage
+  replySpoken?: string | null; // the same reply in its own script: Devanagari for Hindi
   doneByUser?: boolean;       // set by "I've done it", for a task that needs no message
   closedAt: string | null;    // set when the person who asked has been told
   promisedAt?: string | null; // when the user said it will be done
@@ -131,6 +132,9 @@ export function closeTask(task: SavedTask): SavedTask {
 
 /** The task in one line. Empty for a sensitive ask, so its words are never repeated outside the task itself. */
 export const topicOf = ({ understood }: Pick<SavedTask, "understood">) => (understood.sensitive ? "" : understood.summary);
+
+/** The reply as the asker reads it on their page. Hindi is easier to read there in its own script. */
+export const replyForPage = (task: SavedTask) => task.replySpoken ?? task.replyText;
 
 /** What the spoken reply may be built from. Only confirmed steps are told as fact. */
 export function confirmedFacts(task: SavedTask): string[] {
