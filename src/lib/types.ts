@@ -16,6 +16,7 @@ export interface Understood {
   dueSpoken: string | null;   // date words exactly as spoken
   blocker: string | null;     // "Papa is away", or null
   steps: DraftStep[];         // at most 3
+  tell?: "told" | "reminded"; // the task itself is to tell or remind the people in steps
   mentioned?: string[];       // people named in a recap that doesn't say who asked
   sensitive?: boolean;        // true when an ask wants an OTP, PIN, password or money sent
 }

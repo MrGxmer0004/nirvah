@@ -1,7 +1,7 @@
 import type { AskLanguage } from "./asks";
 import { GENDERED } from "./gender";
 import { SarvamError, chatJson, withOneRetry, type ChatMessage } from "./sarvam";
-import { translate } from "./translate";
+import { nameIn, translate } from "./translate";
 import type { Asker, LanguageCode, Relation, Reply, ReplyInput } from "./types";
 
 const MAX_LENGTH = 200;
@@ -251,12 +251,43 @@ function brokenCopy(copy: string, roman: string, input: ReplyInput): string | nu
   return null;
 }
 
+const TOLD = /^Confirmed: the user has (told|reminded) (.+)$/;
+
+/** Who was told or reminded, when that was the whole task. */
+function toldIn(facts: string[]): { how: string; names: string[] } | null {
+  const [, how, names] = facts.map((fact) => fact.match(TOLD)).find(Boolean) ?? [];
+  return names ? { how, names: names.split(", ") } : null;
+}
+
+const listOf = (names: string[], and: string) => [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(` ${and} `);
+/** A name for the Hindi voice. In Roman letters it is still better than no reply. */
+const inHindi = async (name: string) => nameToSpeak(name) ?? nameIn(name, "hi-IN").catch(() => name);
+
+/**
+ * Says that the message was passed on, and nothing else. The sentence is ours: a model would sometimes add
+ * that the other person has done their part, or will.
+ */
+async function toldReply({ askedBy, language }: ReplyInput, { how, names }: { how: string; names: string[] }): Promise<Reply> {
+  if (language === "en-IN") {
+    const text = `${askedBy.name}, ${listOf(names, "and")} ${names.length > 1 ? "have" : "has"} been ${how}.`;
+    return { text, spoken: text };
+  }
+  const [asker, ...others] = await Promise.all([askedBy.name, ...names].map(inHindi));
+  const reminded = how === "reminded";
+  return {
+    text: `${askedBy.name}, ${listOf(names.map((name) => (DEVANAGARI.test(name) ? capital(inRoman(name)) : name)), "aur")} ko ${reminded ? "yaad dila" : "bata"} diya hai.`,
+    spoken: `${asker}, ${listOf(others, "और")} को ${reminded ? "याद दिला" : "बता"} दिया है।`,
+  };
+}
+
 /** The reply in Roman letters to show and send, and in Devanagari to speak. In English both are the same. */
 export async function buildReply(asked: ReplyInput): Promise<Reply> {
   const input = romanInput(asked);
   if (!input.confirmedFacts.some((fact) => fact.startsWith("Confirmed:"))) {
     throw new Error("Nothing is confirmed yet, so there is nothing to tell.");
   }
+  const told = toldIn(asked.confirmedFacts);
+  if (told) return toldReply(asked, told);
   let followUp: ChatMessage[] = [];
   try {
     return await withOneRetry(async () => {
@@ -301,8 +332,8 @@ export async function buildReplyIn(input: Omit<ReplyInput, "language">, language
   const english: ReplyInput = { ...input, language: "en-IN" };
   const { text: original } = await buildReply(english);
   // The safe sentence holds the task as a note, "Pay the bill: it is done". Translated, that reads as an order to the asker.
-  if (original === safeReply(english).text) return { text: original, spoken: original, original, translated: false };
-  const { text, translated } = await translate(original, "en-IN", language, [input.askedBy.name, ...helperNames(romanInput(english))]);
+  if (!toldIn(input.confirmedFacts) && original === safeReply(english).text) return { text: original, spoken: original, original, translated: false };
+  const { text, translated } = await translate(original, "en-IN", language, [input.askedBy.name, ...(toldIn(input.confirmedFacts)?.names ?? helperNames(romanInput(english)))]);
   return { text, spoken: text, original, translated };
 }
 

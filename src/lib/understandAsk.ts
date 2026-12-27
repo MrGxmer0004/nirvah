@@ -1,6 +1,6 @@
 import { SarvamError, chatJson, type ChatMessage } from "./sarvam";
 import type { Asker, Understood } from "./types";
-import { checkSteps, findProblems, romanEnding, skeleton, wholeDue } from "./understand";
+import { checkSteps, findProblems, romanEnding, skeleton, tellKind, wholeDue } from "./understand";
 import { UNDERSTOOD_SCHEMA } from "./understandPrompt";
 
 const NO_REQUEST: Understood = {
@@ -157,15 +157,18 @@ function check(value: unknown, words: string, from: Asker, owner: string): Under
   const blocker = clean(raw.blocker) || null;
   const due = wholeDue(romanEnding(clean(raw.dueSpoken)), words);
   const dueWasSaid = NOT_ROMAN.test(words) || words.toLowerCase().includes(due.toLowerCase());
+  // Nirvah never writes to the user. "Shop" alone is nobody the user could write to.
+  const steps = checkSteps(raw.steps, withSpokenNames(words, raw.steps), from.name, blocker !== null)
+    .filter((step) => !/^(the )?(shop|store|dukaa?n|shopkeeper)$/i.test(step.to) && !isUser(step.to, owner));
+  const tell = tellKind(summary, steps.map(({ to }) => to), true);
   return {
     hasRequest: true,
     askedBy: from,
     summary,
     dueSpoken: due && dueWasSaid ? due : null,
     blocker,
-    // Nirvah never writes to the user. "Shop" alone is nobody the user could write to.
-    steps: checkSteps(raw.steps, withSpokenNames(words, raw.steps), from.name, blocker !== null)
-      .filter((step) => !/^(the )?(shop|store|dukaa?n|shopkeeper)$/i.test(step.to) && !isUser(step.to, owner)),
+    steps,
+    ...(tell ? { tell } : {}),
   };
 }
 

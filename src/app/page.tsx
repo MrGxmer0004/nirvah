@@ -32,6 +32,7 @@ function statusOf(task: SavedTask): string {
   const state = taskState(task);
   if (mustCheckFirst(task)) return "Check this one first";
   if (state === "closed" && task.tellMe === false) return "Done";
+  if (state === "arranged" && task.understood.tell) return "Message sent";
   return state === "needs_approval" && task.steps.length === 0 ? "Only you can do this one" : STATUS[state];
 }
 

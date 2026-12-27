@@ -69,9 +69,12 @@ function wasSpoken(name: string, transcript: string): boolean {
   return words.some((word) => spoken.has(skeleton(word)));
 }
 
+const FRIEND_WORDS = /^(friend|dost|roommate|classmate|yaar)$/i;
+
 function checkRelation(name: string, fromModel: unknown): Relation {
   if (PARENT_WORDS.test(name)) return "parent";
   if (FAMILY_WORDS.test(name)) return "family";
+  if (FRIEND_WORDS.test(name)) return "friend";
   return RELATIONS.find((known) => known === fromModel) ?? "other";
 }
 
@@ -131,6 +134,26 @@ export function wholeDue(due: string, words: string): string {
   return said ? said[0] : due;
 }
 
+const TELLING = /^(?:tell|inform|message|text|let)\s/i;
+const ASKING = /^(?:ask|request)\s/i;
+// "Tell Riya about lunch and buy milk" is not finished when Riya knows.
+const ONE_MORE_THING = /[,;]? and (?:then |also )?(?:bring|get|buy|send|return|pay|book|collect|pick|submit|finish|complete|fill|give|take|drop|fix|order|print|clean|call)\b/i;
+
+const isNamed = (name: string, words: string) => {
+  const first = name.split(/\s+/)[0].toLowerCase();
+  return words.toLowerCase().split(/[^\p{L}\p{M}]+/u).includes(first);
+};
+
+/**
+ * Is the task itself to tell or remind these people? Then the message is the whole job, and what they do next is theirs.
+ * "Ask Tushar to fix it" counts only in an ask: in the user's own recap it can be their plan to get help.
+ */
+export function tellKind(summary: string, people: string[], isAsk = false): Understood["tell"] {
+  if (ONE_MORE_THING.test(summary) || people.length === 0 || !people.every((name) => isNamed(name, summary))) return undefined;
+  if (/^remind\s/i.test(summary)) return "reminded";
+  return TELLING.test(summary) || (isAsk && ASKING.test(summary)) ? "told" : undefined;
+}
+
 const TELL = /^(remind|tell|inform|message|msg|text|call|phone|ping)$/i;
 const TELL_LATER = /^(bol|bata|keh|kah|yaad|remind|inform|message|msg|call|phone)|^(बोल|बता|कह|याद|फोन|फ़ोन|कॉल|मैसेज)/i;
 
@@ -172,7 +195,10 @@ function checkUnderstood(value: unknown, transcript: string, askedBy: string): U
   // Speech arrives partly in Devanagari, and the model may answer in Roman letters.
   const dueWasSpoken = NOT_ROMAN.test(transcript) || transcript.toLowerCase().includes(due.toLowerCase());
 
-  const steps = checkSteps(raw.steps, transcript, name, blocker !== null);
+  // Someone who asked to be reminded gets the message themselves.
+  const askerIsTold = name !== "" && tellKind(summary, [name]) !== undefined;
+  const steps = checkSteps(raw.steps, transcript, askerIsTold ? "" : name, blocker !== null);
+  const tell = tellKind(summary, steps.map(({ to }) => to));
   const mentioned = person ? [] : steps.map(({ to }) => to).filter((to) => !IS_SHOP.test(to));
   return {
     hasRequest: true,
@@ -181,6 +207,7 @@ function checkUnderstood(value: unknown, transcript: string, askedBy: string): U
     dueSpoken: due && dueWasSpoken ? due : null,
     blocker,
     steps,
+    ...(tell ? { tell } : {}),
     ...(mentioned.length ? { mentioned } : {}),
   };
 }
@@ -203,8 +230,10 @@ function namesRecipient({ to, text: message }: DraftStep): boolean {
 }
 
 /** What the model should put right, in words it can act on. The answer is usable even so. */
-export function findProblems({ dueSpoken, steps }: Understood): string[] {
-  const problems = steps.flatMap((step) => {
+export function findProblems({ summary, dueSpoken, steps }: Understood): string[] {
+  const [, told] = steps.length === 0 ? summary.match(/^(?:tell|remind)\s+(\p{Lu}[\p{L}\p{M}]*)/iu) ?? [] : [];
+  const problems = told ? [`The task is to tell ${told} something, but steps is empty. Add one "main" message to ${told}.`] : [];
+  problems.push(...steps.flatMap((step) => {
     const found: string[] = [];
     const gendered = step.text.match(GENDERED)?.[0];
     if (gendered) {
@@ -214,7 +243,7 @@ export function findProblems({ dueSpoken, steps }: Understood): string[] {
       found.push(`The message to ${step.to} uses the name "${step.to}", but ${step.to} is the one reading it. Say "tum" or "you" instead.`);
     }
     return found;
-  });
+  }));
   if (dueSpoken && NOT_ROMAN.test(dueSpoken)) {
     problems.push(`dueSpoken is "${dueSpoken}". Write all of it in Roman letters, by its sound.`);
   }

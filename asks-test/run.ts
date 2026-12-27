@@ -15,11 +15,11 @@ import { fullText, shownTopic, splitDate } from "../src/lib/shownTask";
 import { suggestTime } from "../src/lib/suggestTime";
 import { NO_ANSWERS, whatIsMissing, withAnswers } from "../src/lib/clarify";
 import type { Understood } from "../src/lib/types";
-import { onlyToBeTold, wholeDue } from "../src/lib/understand";
+import { onlyToBeTold, tellKind, wholeDue } from "../src/lib/understand";
 import { understandAsk } from "../src/lib/understandAsk";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
-import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, newTask, replyForPage, taskFromAsk, taskState, topicOf, type SavedTask } from "../src/lib/tasks";
+import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, newTask, replyForPage, taskFromAsk, taskState, topicOf, updateStep, type SavedTask } from "../src/lib/tasks";
 
 // These tests write asks, so they must never reach a real database.
 for (const [name, value] of Object.entries(process.env)) {
@@ -542,6 +542,71 @@ test("a missing detail is asked for, one at a time, and never called nothing to 
     globalThis.fetch = realFetch;
     delete process.env.SARVAM_API_KEY;
   }
+});
+
+test("to tell or remind someone, the message is the whole task", async () => {
+  const realFetch = globalThis.fetch;
+  let answer: object = {};
+  let chats = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/transliterate")) return Response.json({ transliterated_text: "तनिष्क" });
+    if (String(url).includes("/text-to-speech")) return Response.json({ audios: ["bXAz"] });
+    chats++;
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
+  };
+  process.env.SARVAM_API_KEY = "test";
+  const model = (asker: string, summary: string, ...to: string[]) => {
+    answer = {
+      hasRequest: true, askedBy: { name: asker, relation: "friend" }, summary, dueSpoken: null, blocker: null,
+      steps: to.map((name) => ({ purpose: "main", to: name, text: "Hey, homework yaad hai?" })),
+    };
+  };
+  const taskOf = async (transcript: string) => newTask(transcript, await read<Understood>(await understand(post({ transcript }))));
+  const sendAll = (task: SavedTask) => task.steps.reduce((now, { id }) => updateStep(updateStep(now, id, { type: "approve" }), id, { type: "sent" }), task);
+  try {
+    // They asked for it themselves: the message is written to them, and sending it is the end.
+    model("Tanishq", "Remind Tanishq to complete his homework", "Tanishq");
+    const own = await taskOf("Tanishq asked me to remind him to complete his homework");
+    assert.deepEqual([own.understood.tell, own.steps.map(({ to }) => to), taskState(own)], ["reminded", ["Tanishq"], "needs_approval"]);
+    assert.equal(taskState(sendAll(own)), "closed");
+
+    // Someone else asked: sending it is enough to tell them, and only that he was reminded.
+    model("Mummy", "Remind Tanishq to finish his homework", "Tanishq");
+    const forMummy = sendAll(await taskOf("Mummy asked me to remind Tanishq to finish his homework"));
+    assert.equal(taskState(forMummy), "ready_to_tell");
+    assert.equal(confirmedFacts(forMummy)[1], "Confirmed: the user has reminded Tanishq");
+    // The model would say more than that, so it is not asked.
+    chats = 0;
+    answer = { roman: "Mummy, Tanishq ne homework kar liya hai.", devanagari: "मम्मी, तनिष्क ने होमवर्क कर लिया है।" };
+    const say = async (language: string, task = forMummy) => read<{ text: string; spoken: string }>(await makeReply(post({ askedBy: task.understood.askedBy, confirmedFacts: confirmedFacts(task), language })));
+    const { text, spoken } = await say("hi-IN");
+    assert.deepEqual([text, spoken], ["Mummy, Tanishq ko yaad dila diya hai.", "मम्मी, तनिष्क को याद दिला दिया है।"]);
+    assert.equal((await say("en-IN")).text, "Mummy, Tanishq has been reminded.");
+
+    model("Mummy", "Tell Riya and Kabir that lunch is at 2", "Riya", "Kabir");
+    const two = await taskOf("Mummy ne bola Riya aur Kabir ko batana ki lunch 2 baje hai");
+    const [first] = two.steps;
+    assert.equal(taskState(updateStep(updateStep(two, first.id, { type: "approve" }), first.id, { type: "sent" })), "needs_approval");
+    assert.equal((await say("en-IN", sendAll(two))).text, "Mummy, Riya and Kabir have been told.");
+    assert.equal((await say("hi-IN", sendAll(two))).text, "Mummy, Riya aur Kabir ko bata diya hai.");
+    assert.equal(chats, 1); // only to understand it
+
+    // An ask from the link is done when the user says so, and then the reply says no more than that either.
+    const ask = { ...forMummy, askId: "a", steps: forMummy.steps };
+    assert.equal(taskState(ask), "arranged");
+    assert.equal(confirmedFacts(markDoneByUser(ask))[1], "Confirmed: the user has reminded Tanishq");
+    // Nothing was sent, so there is nothing to tell yet.
+    assert.equal(confirmedFacts(two).length, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+  // Someone who helps with the task still has to say yes.
+  assert.equal(tellKind("Pick up Bua from the station on Tuesday", ["Arjun"]), undefined);
+  assert.equal(tellKind("Ask Arjun to pick up Bua", ["Arjun"]), undefined);
+  assert.equal(tellKind("Ask Tushar to get Nani's radio repaired", ["Tushar"], true), "told");
+  assert.equal(tellKind("Tell Riya about lunch and buy milk", ["Riya"]), undefined);
+  assert.equal(tellKind("Remind Tanishq to submit his form", ["Tanishq", "Aman"]), undefined);
 });
 
 test("someone to be told is not the one who asked", () => {

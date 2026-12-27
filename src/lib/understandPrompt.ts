@@ -35,8 +35,11 @@ Rules:
   "main" is a message that asks for the thing itself, for example to a shop that
   still has to prepare it. "clear_blocker" is a message to a person who can
   remove the blocker, for example collect it or hand it over.
-- If the user is asked to tell a person something, the task is one "main" message
-  to that person, which passes on what was said.
+- If what has to be done is to tell, remind or message a person, the task is one "main"
+  message to that person, which passes it on, also when this person is the one who
+  asked. The summary then starts with "Tell" or "Remind" and their name. The user sends
+  a reminder at the time that was said, so leave that time out of its text. Keep a day
+  that belongs to the news itself, such as the day of an exam.
 - Before you write to a shop (medical, dukaan, tailor), check what the recap says
   about the thing:
   a) It is already made, repaired or ready. The shop has nothing left to do, so
@@ -50,7 +53,8 @@ Rules:
   or says it is coming. It does not ask the recipient for it.
 - to is only the recipient's name as spoken, such as "Neha", or the kind of shop,
   such as "Medical shop". It is always someone who can answer, never a place such
-  as a gate. Never the person who asked, and never the user. If the user can do
+  as a gate. Never the user, and never the person who asked, unless they are the
+  one to be told or reminded. If the user can do
   the whole task alone and nobody has to be asked, steps is [].
 - Each text talks to its recipient directly, as tum, tu or aap, and asks them, as
   a question, to do their part. The
@@ -87,6 +91,9 @@ Example answer: {"hasRequest": true, "askedBy": {"name": "Didi", "relation": "fa
 
 Example recap: "Sana ko bolna hai ki Friday ko library band rahegi."
 Example answer: {"hasRequest": true, "askedBy": null, "summary": "Tell Sana the library is closed on Friday", "dueSpoken": "Friday ko", "blocker": null, "steps": [{"purpose": "main", "to": "Sana", "text": "Friday ko library band rahegi. Theek hai?"}]}
+
+Example recap: "Ishita asked me to remind her about her passport form at 5pm tomorrow."
+Example answer: {"hasRequest": true, "askedBy": {"name": "Ishita", "relation": "friend"}, "summary": "Remind Ishita about her passport form at 5 PM tomorrow", "dueSpoken": "at 5pm tomorrow", "blocker": null, "steps": [{"purpose": "main", "to": "Ishita", "text": "Hey, a small reminder about your passport form. Is it done?"}]}
 
 Example recap: "assignment, Tuesday 6 baje"
 Example answer: {"hasRequest": true, "askedBy": null, "summary": "", "dueSpoken": "Tuesday 6 baje", "blocker": null, "steps": []}`;
