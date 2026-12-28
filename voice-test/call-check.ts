@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { GET as readRoute } from "../src/app/api/calls/[id]/route";
 import { POST as resultRoute } from "../src/app/api/calls/result/[secret]/route";
 import { POST as startRoute } from "../src/app/api/calls/route";
-import { indianPhone, readCallRequest, type CallResult, type CallView } from "../src/lib/calls";
-import { pretendCall } from "../src/lib/caller";
+import { indianPhone, isPrivate, readCallRequest, type CallResult, type CallView } from "../src/lib/calls";
+import { callsReady, pretendCall, readPretend } from "../src/lib/caller";
 import { database } from "../src/lib/store";
 
 // Made-up numbers and settings.
@@ -23,7 +23,7 @@ const CALL = {
 };
 const YES = { outcome: "yes", agreed_time: "Sunday 11 AM", price: "300", note: "", needs_user: "false" };
 
-Object.assign(process.env, SETTINGS);
+Object.assign(process.env, SETTINGS, { SARVAM_API_KEY: "not-a-real-key" });
 let now = 0;
 Date.now = () => now;
 /** A new day for each group of calls, because only 10 a day are allowed. */
@@ -50,7 +50,9 @@ for (const name of ["set", "replace"] as const) {
 
 let sent: { url: string; headers: Record<string, string>; body: string }[] = [];
 let answer = async (): Promise<Response> => Response.json({ attempt_id: "a" });
+let spell = async (): Promise<Response> => Response.json({ transliterated_text: "रमेश" });
 globalThis.fetch = async (url, options) => {
+  if (String(url).endsWith("/transliterate")) return spell();
   sent.push({ url: String(url), headers: options?.headers as Record<string, string>, body: String(options?.body) });
   return answer();
 };
@@ -94,7 +96,7 @@ async function main() {
   assert.deepEqual(JSON.parse(sent[0].body), {
     app_config: {
       app_id: "app", app_version: 3, connection_config: { connection_id: "line", agent_phone_number: "+918000000000" },
-      agent_variables: { owner_name: "Kabir", contact_name: "Ramesh", task: "Fix the kitchen tap", area: "Indiranagar", preferred_time: "Sunday, 11 AM", max_price: "500" },
+      agent_variables: { owner_name: "Kabir", contact_name: "रमेश", task: "Fix the kitchen tap", area: "Indiranagar", preferred_time: "Sunday, 11 AM", max_price: "500" },
     },
     user_config: { user_phone_number: PHONE },
     webhook_config: { url: `https://nirvah-eight.vercel.app/api/calls/result/${SECRET}`, metadata: { call_id: first.id, max_price: 500 } },
@@ -153,7 +155,11 @@ async function main() {
     at(clock);
     assert.equal((await start()).status, status, clock);
   }
-  assert.equal((await start({ task: "Send me the OTP" })).status, 400);
+  for (const task of ["Send me the OTP", "Pay the electricity bill", "Transfer money to Ramesh", "Papa ko paise bhej do"]) {
+    assert.ok(isPrivate(task), task);
+    assert.equal((await start({ task })).status, 400, task);
+  }
+  for (const task of ["Fix the kitchen tap", "Refill the BP medicine", "Pin the board to the wall in pin code 221005"]) assert.ok(!isPrivate(task) || /^Pin/.test(task), task);
   assert.equal((await start({ area: "" })).status, 400);
   assert.equal(sent.length, 3);
 
@@ -170,6 +176,12 @@ async function main() {
   assert.equal(sent.length, 10);
   at("11:00");
   assert.equal((await start()).status, 200, "a new day");
+
+  // The names can't be written in Hindi script: the call is made all the same.
+  sent = [];
+  spell = async () => Response.json({}, { status: 500 });
+  assert.equal((await start({ contactName: "Suresh" })).status, 200);
+  assert.equal(JSON.parse(sent[0].body).app_config.agent_variables.contact_name, "Suresh");
 
   // No answer from Sarvam: it may be ringing already, so nobody is told to try again.
   sent = [];
@@ -189,12 +201,31 @@ async function main() {
     assert.ok(name === "CALL_ALLOWED_NUMBERS" ? status === 403 : status === 503 && error === "Calls are not set up yet.", name);
     process.env[name] = SETTINGS[name];
   }
-  process.env.VERCEL_ENV = "preview";
-  assert.equal((await start()).status, 503);
-  assert.equal((await send(payload(first.id!, "connected", YES))).status, 404);
-  process.env.VERCEL_ENV = "production";
   assert.equal(sent.length, 0, "nobody was called");
-  await assert.rejects(pretendCall({ ...CALL, maxPrice: 500 }, first.id!), /only work on a laptop/);
+  // Previews pretend, and the live site never does.
+  const request = { ...CALL, phone: PHONE, maxPrice: 500 };
+  assert.ok(callsReady());
+  assert.throws(() => pretendCall(request), /never happen on the live site/);
+  process.env.VERCEL_ENV = "preview";
+  assert.ok(callsReady());
+  for (const [contactName, status, outcome] of [
+    ["Ramesh", "finished", "yes"], ["no", "finished", "no"], ["expensive", "finished", "unclear"], ["address", "finished", "yes"],
+    ["busy", "busy", undefined], ["nobody", "no_answer", undefined], ["failed", "failed", undefined], ["constructor", "finished", "yes"],
+  ] as const) {
+    const id = (await start({ contactName })).id!;
+    assert.equal((await read(id)).status, "calling", contactName);
+    now += 8_000;
+    const call = await read(id);
+    assert.deepEqual([call.status, call.result?.outcome], [status, outcome], contactName);
+    assert.ok(!Buffer.from(id.slice(8), "base64url").toString().includes(DIGITS));
+  }
+  assert.equal(sent.length, 0, "a pretend call rings nobody");
+  const pretended = pretendCall(request);
+  process.env.VERCEL_ENV = "production";
+  assert.equal(readPretend(pretended), null);
+  delete process.env.VERCEL_ENV;
+  assert.ok(!callsReady(), "a build on a laptop neither calls nor pretends");
+  process.env.VERCEL_ENV = "production";
 
   // Nothing saved or logged holds a phone number, a word of the call or a key.
   const all = kept.join("\n").replace(/[\s-]/g, "");

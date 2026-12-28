@@ -1,6 +1,6 @@
 // Starts a phone call with our Sarvam voice agent, and reads how it went. Server only.
 // The address and the key are not the ones callSarvam() uses.
-import { indianPhone, rupees, type CallRequest, type CallResult, type CallStatus } from "./calls";
+import { amountsIn, indianPhone, isAgreed, rupees, type CallRequest, type CallResult, type CallStatus, type CallView } from "./calls";
 import { APP_URL } from "./config";
 import { toIndia } from "./indiaTime";
 import { StoreError } from "./store";
@@ -39,12 +39,15 @@ function settings(): Settings | null {
   return Object.values(found).every(Boolean) && Number.isInteger(found.version) ? (found as Settings) : null;
 }
 
-/** Only "npm run dev" pretends. In a build, NODE_ENV is always "production". */
-export const pretending = () => process.env.NODE_ENV === "development";
+/** "npm run dev" and the previews on Vercel pretend. The live site never does. */
+export const pretending = () =>
+  process.env.VERCEL_ENV !== "production" && (process.env.NODE_ENV === "development" || process.env.VERCEL_ENV === "preview");
+
+/** Without this the button is not shown at all. */
+export const callsReady = () => pretending() || settings() !== null;
 
 /** Throws a sentence for the user when this call may not be made. */
 export function checkMayCall({ phone }: CallRequest): void {
-  if (pretending()) return;
   const set = settings();
   if (!set) throw new StoreError("Calls are not set up yet.", 503);
   // The site is public, so without this list a stranger could phone anyone with our number.
@@ -120,8 +123,6 @@ function yesOrNo(value: unknown): boolean | null {
   return ["false", "no", "0"].includes(text) ? false : null;
 }
 
-const amountsIn = (price: string) => (price.replace(/(\d),(?=\d)/g, "$1").match(/\d+(\.\d+)?/g) ?? []).map(Number);
-
 function readOutputs(outputs: Record<string, unknown>, maxPrice: unknown): CallResult {
   const said = words(outputs[OUTPUTS.outcome], 20).toLowerCase();
   const needsUser = yesOrNo(outputs[OUTPUTS.needsUser]);
@@ -131,13 +132,11 @@ function readOutputs(outputs: Record<string, unknown>, maxPrice: unknown): CallR
   const plain = /^₹?\s*[\d,]+$/.test(price) && amounts.length === 1;
   const result = { agreedTime, price: plain ? rupees(amounts[0]) : price, note: words(outputs[OUTPUTS.note], 200) };
 
-  const agreed = said === "yes" && agreedTime !== "" && amounts.length > 0;
+  if (needsUser !== null && said === "no") return { outcome: "no", ...result, needsUser };
   // The agent has its own limit. This one holds even if someone talks it out of that.
-  const withinLimit = typeof maxPrice === "number" && amounts.every((amount) => amount <= maxPrice);
-  const clear = needsUser !== null && (said === "no" || (agreed && withinLimit));
-  return clear
-    ? { outcome: said as "yes" | "no", ...result, needsUser }
-    : { outcome: "unclear", ...result, needsUser: true };
+  const yes: CallResult = { outcome: "yes", ...result, needsUser: needsUser ?? true };
+  const agreed = needsUser !== null && said === "yes" && typeof maxPrice === "number" && isAgreed(yes, maxPrice);
+  return agreed ? yes : { outcome: "unclear", ...result, needsUser: true };
 }
 
 /** What Sarvam sent about a call, or null when it is not about one of ours. */
@@ -155,20 +154,34 @@ export function readResult(payload: unknown): { callId: string; status: Exclude<
 /** The secret in our own address is the only proof that a result comes from Sarvam. */
 export const webhookSecret = () => settings()?.secret ?? null;
 
-// ---- Pretend calls, on a laptop ----
+// ---- Pretend calls, on a laptop and on a preview ----
 
-/** What Sarvam would send 8 seconds later. The name of the contact picks the ending. */
-export async function pretendCall({ contactName, preferredTime, maxPrice }: CallRequest, callId: string): Promise<unknown> {
-  if (!pretending()) throw new Error("Pretend calls only work on a laptop.");
-  await new Promise((done) => setTimeout(done, PRETEND_MS));
-  const about = { webhook_config: { metadata: { call_id: callId, max_price: maxPrice } } };
-  const connected = (final_agent_variables: object) => ({ ...about, status: "connected", final_agent_variables });
-  switch (contactName.toLowerCase()) {
-    case "no": return connected({ outcome: "no", agreed_time: "", price: "", note: "Out of town this week.", needs_user: "false" });
-    case "expensive": return connected({ outcome: "unclear", agreed_time: preferredTime, price: String(maxPrice * 3), note: "Would not go lower.", needs_user: "true" });
-    case "busy": return { ...about, status: "busy" };
-    case "nobody": return { ...about, status: "no_answer" };
-    case "failed": return { ...about, status: "failed" };
-    default: return connected({ outcome: "yes", agreed_time: preferredTime, price: String(Math.min(300, maxPrice)), note: "", needs_user: "false" });
-  }
+// The id itself holds how the call will end, because the copies of a preview share no memory.
+const PRETEND = "pretend-";
+interface Pretend { endsAt: number; contact: string; time: string; max: number }
+
+export function pretendCall({ contactName, preferredTime, maxPrice }: CallRequest): string {
+  if (!pretending()) throw new Error("Pretend calls never happen on the live site.");
+  const call: Pretend = { endsAt: Date.now() + PRETEND_MS, contact: contactName.toLowerCase(), time: preferredTime, max: maxPrice };
+  return PRETEND + Buffer.from(JSON.stringify(call)).toString("base64url");
+}
+
+/** How a pretend call stands, or null for any other id. The name of the contact picks the ending. */
+export function readPretend(id: string): CallView | null {
+  if (!pretending() || !id.startsWith(PRETEND)) return null;
+  const { endsAt, contact, time, max } = JSON.parse(Buffer.from(id.slice(PRETEND.length), "base64url").toString()) as Pretend;
+  if (Date.now() < endsAt) return { id, status: "calling", result: null };
+  const connected = (outputs: object) => ({ status: "connected", final_agent_variables: outputs });
+  const endings: Record<string, object> = {
+    no: connected({ outcome: "no", agreed_time: "", price: "", note: "Out of town this week.", needs_user: "false" }),
+    expensive: connected({ outcome: "unclear", agreed_time: time, price: String(max * 3), note: "Would not go lower.", needs_user: "true" }),
+    address: connected({ outcome: "yes", agreed_time: time, price: String(Math.min(300, max)), note: "They need the full address.", needs_user: "true" }),
+    busy: { status: "busy" },
+    nobody: { status: "no_answer" },
+    failed: { status: "failed" },
+  };
+  const yes = connected({ outcome: "yes", agreed_time: time, price: String(Math.min(300, max)), note: "", needs_user: "false" });
+  const sent = { ...(Object.hasOwn(endings, contact) ? endings[contact] : yes), webhook_config: { metadata: { call_id: id, max_price: max } } };
+  const ended = readResult(sent);
+  return ended && { id, status: ended.status, result: ended.result };
 }

@@ -75,6 +75,15 @@ async function main() {
     const english = await reply(rohan, topic, ALONE, [{ text: "Rohan, your form has been filled and given to you." }, { text: "Rohan, your form is done." }], "en-IN");
     assert.equal(english.text, "Rohan, your form is done.");
   }
+  // A plumber agreed on the phone. The price is said in Hindi, and the day keeps its spelling.
+  const mummy: Asker = { name: "Mummy", relation: "parent" };
+  const mein = { roman: "Mummy, Ramesh Mangalvaar ko tap theek kar dega, ₹300 mein.", devanagari: "मम्मी, रमेश मंगलवार को टैप ठीक कर देगा, ₹300 में।" };
+  const agreed = await reply(mummy, "Fix the kitchen tap", 'Confirmed: Ramesh said yes to "Fix the kitchen tap, मंगलवार 11 AM, ₹300"', [
+    { roman: "Mummy, Ramesh Mangalvaar ko tap theek kar dega for ₹300.", devanagari: "मम्मी, रमेश मंगलवार को टैप ठीक कर देगा फॉर ₹300." }, mein,
+  ]);
+  assert.equal(agreed.text, mein.roman);
+  assert.equal(prompts.length, 2);
+  assert.ok(JSON.stringify(prompts[0]).includes("Mangalvaar 11 AM"));
   // Friends hear "tum", never "tu" or "tera", in the words and in the voice.
   for (const tu of [
     { roman: "Rohan, tera form bhar diya hai.", devanagari: "रोहन, तुम्हारा फ़ॉर्म भर दिया है।" },

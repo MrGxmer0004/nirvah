@@ -46,6 +46,21 @@ export function indianPhone(value: string): string | null {
 
 export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
+/** Every amount in "₹300 to visit, 1,200 for parts". */
+export const amountsIn = (price: string) => (price.replace(/(\d),(?=\d)/g, "$1").match(/\d+(\.\d+)?/g) ?? []).map(Number);
+
+/** A clear yes: a time, a price, and nothing above the user's limit. Anything less is for the user to decide. */
+export function isAgreed(result: CallResult | null, maxPrice: number): boolean {
+  const amounts = amountsIn(result?.price ?? "");
+  return result?.outcome === "yes" && result.agreedTime !== "" && amounts.length > 0 && amounts.every((amount) => amount <= maxPrice);
+}
+
+const PRIVATE =
+  /\b(otp|password|passcode|cvv|upi|aadhaar|aadhar|bank (account|details)|card (number|details)|account number|pay|paying|payment|transfer|lend|money|cash)\b|\bpin\b(?! ?code)|\b(paise|paisa|rupaye|rupay)\b.{0,30}\b(bhej|de|do|transfer)|ओटीपी|पासवर्ड|(पैसे|रुपये|रुपए).{0,30}(भेज|दे)/i;
+
+/** About a secret or a payment. Nirvah never phones anyone about those. */
+export const isPrivate = (words: string) => PRIVATE.test(words);
+
 /** The checked request, or a sentence for each field that is missing or wrong. */
 export function readCallRequest(value: unknown): { request: CallRequest } | { problems: Partial<Record<CallField, string>> } {
   const given = (value ?? {}) as Record<string, unknown>;
