@@ -1,4 +1,4 @@
-// All 15:       npx tsx --env-file=.env.local evals/asks.ts
+// All 19:       npx tsx --env-file=.env.local evals/asks.ts
 // Some:         npx tsx --env-file=.env.local evals/asks.ts hindi-1 otp-1
 // Every ask is read as if it were Saturday 26 December 2026, 3 PM, so the right times never change.
 import { readFileSync, writeFileSync } from "node:fs";

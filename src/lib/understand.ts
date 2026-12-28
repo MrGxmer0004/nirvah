@@ -1,3 +1,4 @@
+import { OWN_WISH, TO_DO } from "./clarify";
 import { GENDERED } from "./gender";
 import { SarvamError, chatJson, type ChatMessage } from "./sarvam";
 import type { DraftStep, Relation, Understood } from "./types";
@@ -7,13 +8,15 @@ const RELATIONS: Relation[] = ["parent", "family", "friend", "other"];
 const MAX_STEPS = 3;
 const SHOP_WORDS = /shop|store|medical|chemist|pharmacy|clinic|hospital|office|bank|tailor|bakery|laundry|service|centre|center|mechanic/i;
 const IS_SHOP = new RegExp(`${SHOP_WORDS.source}|dukaa?n|wala|wale|दुकान`, "i");
+// "Buy milk" needs no message to a shop. Only a shop that was mentioned can have something to prepare.
+const SHOP_SAID = new RegExp(`${IS_SHOP.source}|dar[zj]i|parlou?r|electrician|plumber|वाल[ाेी]|दर्ज़?ी|मेडिकल|টেইলর|দোকান|દુકાન|ਦੁਕਾਨ|ਦਰਜ਼ੀ|கடை|దుకాణ|షాప|ಅಂಗಡಿ|കട|ଦୋକାନ`, "i");
 
 // Section 22.7 fixes these, so code decides them and not the model.
-const PARENT_WORDS = /^(mummy|mumma|mum|mom|mama|maa|ma|amma|mother|papa|dad|daddy|baba|appa|father|मम्मी|माँ|मां|पापा)$/i;
+const PARENT_WORDS = /^(mummy|mumma|mum|mom|mama|maa|ma|amma|mother|papa|dad|daddy|baba|appa|father|aai|ammi|abbu|achha?n|na+nna|bou|bapa|bapu|pappa|मम्मी|माँ|मां|पापा)$/i;
 const FAMILY_WORDS = /\b(didi|di|bhaiya|bhai|behen|sister|brother|dada|dadi|nana|nani|grandma|grandpa|cousin|chacha|chachi|mausi|mausa|bua|fufa|mama ji|mami|tau|tai|uncle|aunty|aunt)$|(दीदी|भैया|भाई|दादी|दादा|नानी|नाना|चाचा|चाची|मौसी|बुआ)$/i;
 
 // Places cannot answer a message.
-const PLACE_WORDS = /^(the )?(main )?(gate|hostel|home|ghar|class|college|school|station|room|mess|market)$/i;
+const PLACE_WORDS = /^(the )?(main )?(gate|hostel|home|ghar|class|college|school|station|room|mess|market)$|\b(place|counter|spot)$/i;
 
 // "Chashma ready hai." tells the shop what it knows. "Kya ready hai?" and "Jab ready hai, batana" still ask for something.
 const READY = /\b(ready|taiyaa?r|tayyaa?r) (hai|hain|ho (gaya|gayi|gaye|chuka|chuki|chuke) (hai|hain))\b|(तैयार|रेडी) (है|हैं)/i;
@@ -59,12 +62,39 @@ export function skeleton(word: string): string {
     .replace(/(?<=.)y$/, "");
 }
 
-/** Was this name said? Compares by sound when the recap is partly in Devanagari. */
+const OTHER_INDIAN_SCRIPT = /[\u0980-\u0d7f]/;
+
+/** Tamil writes b, d and g with the letters for p, t and k, so names are compared without that difference. */
+export function flatSound(word: string): string {
+  // From Bengali to Malayalam, each script's block has the same order as Devanagari.
+  const devanagari = word.replace(/[\u0980-\u0d7f]/g, (letter) =>
+    String.fromCharCode(0x0900 + (letter.charCodeAt(0) % 0x80)));
+  return skeleton(devanagari).replace(/g/g, "k").replace(/[js]/g, "c").replace(/d/g, "t").replace(/[bv]/g, "p");
+}
+
+// Mother and father in the other languages. Endings are joined on, as in "আম্মুকে". The short words count only on their own or with "ने".
+const PARENT_START = /^(मम्मी|पप्पा|अम्मा|बाबा|আম্মু|আব্বু|বাবা|মাকে|মায়ের|મમ્મી|પપ્પા|મમ્મા|ਮੰਮੀ|ਪਾਪਾ|ਡੈਡੀ|அம்மா|அப்பா|అమ్మ|నాన్న|ಅಮ್ಮ|ಅಪ್ಪ|അമ്മ|അച്ഛ|ବୋଉ|ବାପା|ମମି)|^(मा|आई|আই|মা|મા|ਮਾਂ|ମା)$|^आईने$/u;
+
+// The model sometimes leaves these in their own script, or spells them oddly.
+const PARENT_NAMES: [RegExp, string][] = [
+  [/^(मम्मी|મમ્મી|ਮੰਮੀ|ମମି)$/, "Mummy"], [/^(माँ|मां|ਮਾਂ)$/, "Maa"], [/^(মা|મા|ମା)$/, "Ma"], [/^(आई|आईने)$/, "Aai"],
+  [/^(अम्मा|அம்மா|అమ్మ|ಅಮ್ಮ|അമ്മ)$/, "Amma"], [/^(पापा|ਪਾਪਾ)$/, "Papa"], [/^પપ્પા$/, "Pappa"], [/^(बाबा|বাবা)$/, "Baba"],
+  [/^(அப்பா|ಅಪ್ಪ)$/, "Appa"], [/^నాన్న$/, "Nanna"], [/^അച്ഛൻ$/, "Achhan"], [/^(ବୋଉ|boue|bau)$/i, "Bou"], [/^ବାପା$/, "Bapa"],
+];
+const inRomanLetters = (name: string) => PARENT_NAMES.find(([spelling]) => spelling.test(name))?.[1] ?? name;
+
+/** Was this name said? Compares by sound when the recap is not all in Roman letters. */
 function wasSpoken(name: string, transcript: string): boolean {
-  if (PARENT_WORDS.test(name)) return PARENT_SAID.test(transcript);
+  const native = transcript.split(/[^\p{L}\p{M}]+/u);
+  if (PARENT_WORDS.test(name)) return PARENT_SAID.test(transcript) || native.some((word) => PARENT_START.test(word));
   const words = name.toLowerCase().split(/\s+/).filter((word) => word.length > 1);
   if (words.some((word) => transcript.toLowerCase().includes(word))) return true;
   if (!NOT_ROMAN.test(transcript)) return false;
+  if (OTHER_INDIAN_SCRIPT.test(transcript)) {
+    // "রিয়াকে" is Riya with an ending.
+    const sound = flatSound(name.split(/\s+/)[0]);
+    return sound !== "" && native.map(flatSound).some((word) => word.startsWith(sound) && word.length - sound.length <= 4);
+  }
   const spoken = new Set(transcript.split(/[\s,.;:!?।"']+/).map(skeleton));
   return words.some((word) => spoken.has(skeleton(word)));
 }
@@ -89,6 +119,7 @@ export function checkSteps(value: unknown, transcript: string, asker: string, ha
     // The person who asked hears back at the end, not as a request.
     if (to.toLowerCase() === asker.toLowerCase()) continue;
     if (PLACE_WORDS.test(to)) continue;
+    if (IS_SHOP.test(to) && !SHOP_SAID.test(transcript)) continue;
     // A shop has nothing left to do for a thing that is ready.
     if (IS_SHOP.test(to) && saysReady(message)) continue;
     // A person nobody mentioned was made up by the model.
@@ -177,20 +208,29 @@ export function onlyToBeTold(name: string, transcript: string): boolean {
 
 const SAYS_NOTHING = /^(do|complete|finish|handle)( (the|a|this|that|some))? (tasks?|things?|work|something|it|this|that|what)( (that )?[\p{L}\p{M}' ]*?(asked|wants|wanted|needs|said)( (for|you|me|to do))*)?( (at |by |before |on |for )?(\d|today|tonight|tomorrow|kal|aaj|(sun|mon|tues|wednes|thurs|fri|satur)day).*)?$/iu;
 
+const SOMETHING = /^(bring|get|buy|send|give|take|collect|fetch|pick up) (something|some ?things?|stuff|things?|(an|some) items?)( (for|from|to) [\p{L}\p{M}' ]+?)?( (by|before|on|at|for) [\p{L}\p{M}\d: ]+| today| tonight| tomorrow)?$/iu;
+
+/** "Tell Riya", without what to tell her. "Call Riya" is a whole task. */
+function tellsNothing(summary: string): boolean {
+  return /^(tell|remind|inform|message)\s+[\p{L}\p{M}]+(\s+(ji|bhai|didi|bhaiya))?(\s+(something|about (it|something)|it|this|that))?$/iu.test(summary);
+}
+
 function checkUnderstood(value: unknown, transcript: string, askedBy: string): Understood {
   if (typeof value !== "object" || value === null) throw unreadable();
   const raw = value as Record<string, unknown>;
   if (typeof raw.hasRequest !== "boolean") throw unreadable();
   const asker = raw.askedBy as Record<string, unknown> | null;
-  const found = text(asker?.name).replace(/^(my|mera|meri|mere)\s+(?=\S)/i, "").replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
+  const found = inRomanLetters(text(asker?.name)).replace(/^(my|mera|meri|mere)\s+(?=\S)/i, "").replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
   // The user's own answer counts for more than the model's guess.
   const name = askedBy || (found && wasSpoken(found, transcript) && !onlyToBeTold(found, transcript) ? found : "");
   const person = name ? { name, relation: checkRelation(name, asker?.relation) } : null;
+  // "Mere liye cab book karo" is the user's own wish, whatever the model says.
+  if (!name && OWN_WISH.test(transcript)) return NO_REQUEST;
   if (!raw.hasRequest) return askedBy ? { ...NO_REQUEST, hasRequest: true, askedBy: person } : NO_REQUEST;
 
   // "Homework" or "Do the task Mummy asked for" doesn't say what to do. The app asks.
   const said = text(raw.summary);
-  const summary = /\s/.test(said) && !SAYS_NOTHING.test(said) ? said : "";
+  const summary = /\s/.test(said) && !SAYS_NOTHING.test(said) && !SOMETHING.test(said) && !tellsNothing(said) ? said : "";
 
   const blocker = text(raw.blocker) || null;
   const due = wholeDue(romanEnding(text(raw.dueSpoken)), transcript);
@@ -199,8 +239,10 @@ function checkUnderstood(value: unknown, transcript: string, askedBy: string): U
 
   // Someone who asked to be reminded gets the message themselves.
   const askerIsTold = name !== "" && tellKind(summary, [name]) !== undefined;
-  const steps = checkSteps(raw.steps, transcript, askerIsTold ? "" : name, blocker !== null)
-    .map((step) => ({ ...step, text: cleanReminder(step.text, summary, due) }));
+  // In "yaad dila dena, kal fees bharni hai" the day belongs to the fees, not to the reminder.
+  const dayIsNews = due !== "" && new RegExp(`(?:yaad|याद)[^\\p{L}].*${due.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu").test(transcript);
+  const steps = tellsNothing(said) ? [] : checkSteps(raw.steps, transcript, askerIsTold ? "" : name, blocker !== null)
+    .map((step) => ({ ...step, text: cleanReminder(step.text, summary, dayIsNews ? "" : due) }));
   const tell = tellKind(summary, steps.map(({ to }) => to));
   const mentioned = person ? [] : steps.map(({ to }) => to).filter((to) => !IS_SHOP.test(to));
   return {
@@ -253,8 +295,11 @@ export function cleanReminder(text: string, summary: string, dueSpoken: string):
   return cleaned.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 }
 
+const NOT_DONE = /\b(nahi|nahin|nhi)\b[^.?!]*\b(hua|hui|hue|kiya|kiye|kari|bhara|bhari|diya|di)\b|\b(hasn['’]t|haven['’]t|not (yet )?(done|finished|complete))\b/i;
+const TU = /\b(tu|tujhe|tera|teri|tere)\b|\b(bana|bhej|bata|kar|la|le|rakh|bol|dila|lauta|utha|laga|bhar) (de|le)(?=\s*([.?!,]|$))/i;
+
 /** What the model should put right, in words it can act on. The answer is usable even so. */
-export function findProblems({ summary, dueSpoken, steps }: Understood): string[] {
+export function findProblems({ summary, dueSpoken, steps, tell }: Understood): string[] {
   const [, told] = steps.length === 0 ? summary.match(/^(?:tell|remind)\s+(\p{Lu}[\p{L}\p{M}]*)/iu) ?? [] : [];
   const problems = told ? [`The task is to tell ${told} something, but steps is empty. Add one "main" message to ${told}.`] : [];
   problems.push(...steps.flatMap((step) => {
@@ -262,6 +307,12 @@ export function findProblems({ summary, dueSpoken, steps }: Understood): string[
     const gendered = step.text.match(GENDERED)?.[0];
     if (gendered) {
       found.push(`The message to ${step.to} says "${gendered}", which shows the user's gender. Reword it without that verb form.`);
+    }
+    if (tell === "reminded" && NOT_DONE.test(step.text)) {
+      found.push(`The message to ${step.to} says that it is not done yet. Nobody said that. Only remind them, without saying whether it is done.`);
+    }
+    if (TU.test(step.text)) {
+      found.push(`The message to ${step.to} speaks to them as "tu", which can sound rude. Use the "tum" form, such as "bana dogi" or "kar do".`);
     }
     if (namesRecipient(step)) {
       found.push(`The message to ${step.to} uses the name "${step.to}", but ${step.to} is the one reading it. Say "tum" or "you" instead.`);
@@ -277,7 +328,12 @@ export function findProblems({ summary, dueSpoken, steps }: Understood): string[
 async function ask(transcript: string, askedBy: string, followUp?: ChatMessage[]) {
   const answer = await chatJson(UNDERSTAND_SYSTEM_PROMPT, transcript, "understood", UNDERSTOOD_SCHEMA, followUp);
   const understood = checkUnderstood(answer, transcript, askedBy);
-  return { answer, understood, problems: findProblems(understood) };
+  const problems = findProblems(understood);
+  // "Library ki book wapas karni hai" does say what to do. "Kal 4 baje" doesn't, and then the app asks.
+  if (understood.hasRequest && !text((answer as { summary?: unknown }).summary) && TO_DO.test(transcript) && transcript.trim().split(/\s+/).length > 4) {
+    problems.push("summary is empty. If the recap says what has to be done, write it in one short line in English. If it doesn't, leave it empty.");
+  }
+  return { answer, understood, problems };
 }
 
 /**

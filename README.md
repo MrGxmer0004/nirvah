@@ -129,7 +129,7 @@ flowchart LR
     E -- No --> F[Show an error, a draft you can edit, or a safe sentence]
 ```
 
-* **Tested on 15 requests from the user and 15 asks sent through the link.** In the last runs, 15 of 15 and 14 of 15 passed every check. They cover family, friends, missing details and messages with no request in them. See [`last-run.json`](evals/last-run.json) and [`last-asks-run.json`](evals/last-asks-run.json).
+* **Tested on 46 requests from the user and 19 asks sent through the link.** In the last full run on 28 December, 44 of 46 and 19 of 19 passed every check. They cover ten Indian languages, exact times, missing details, two tasks at once, messages with no request in them, and tricks such as asking for an OTP. The sentences in other languages have not been read by native speakers yet. See [`last-run.json`](evals/last-run.json) and [`last-asks-run.json`](evals/last-asks-run.json).
 * **No invented people.** A helper nobody mentioned is dropped. If you never said who asked, Nirvah asks you.
 * **No false promises.** The reply is written only from what someone has confirmed.
 * **Tried by someone new.** A teammate's brother used it without help on 27 December. He found the voice problem listed below.
@@ -155,7 +155,7 @@ npm run dev
 
 Open http://localhost:3000 and allow the microphone when the browser asks. You can also type.
 
-To run the 15 test recaps, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable.
+To run the 46 test requests, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable.
 
 Reminders need three more keys. `node scripts/make-keys.mjs` makes them and adds them to `.env.local`. Add the same three in Vercel: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`.
 
@@ -180,5 +180,6 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 
 ### Known issues
 
+* Now and then the model leaves out what a short request says. Nirvah then asks you, even if you did say it.
 * In Bengali, an ask that says "by Sunday" can be shown as "before Sunday" in the task. In our test, the suggested time was still early enough.
 * When a list mixes things to buy and things to collect, the one-line summary can use one verb for all of them, such as "Buy milk and grandmother's glasses". Your own words are shown below it in full.

@@ -1,6 +1,6 @@
 import { SarvamError, chatJson, type ChatMessage } from "./sarvam";
 import type { Asker, Understood } from "./types";
-import { checkSteps, findProblems, romanEnding, skeleton, tellKind, wholeDue } from "./understand";
+import { checkSteps, findProblems, flatSound, romanEnding, tellKind, wholeDue } from "./understand";
 import { UNDERSTOOD_SCHEMA } from "./understandPrompt";
 
 const NO_REQUEST: Understood = {
@@ -92,30 +92,6 @@ function clean(value: unknown): string {
 }
 
 const NOT_ROMAN = /[^\u0000-\u024f\u2000-\u206f]/;
-const OTHER_INDIAN_SCRIPT = /[\u0980-\u0d7f]/;
-
-/** Tamil writes b, d and g with the letters for p, t and k, so names are compared without that difference. */
-function flatSound(word: string): string {
-  // From Bengali to Malayalam, each script's block has the same order as Devanagari.
-  const devanagari = word.replace(/[\u0980-\u0d7f]/g, (letter) =>
-    String.fromCharCode(0x0900 + (letter.charCodeAt(0) % 0x80)));
-  return skeleton(devanagari).replace(/g/g, "k").replace(/[js]/g, "c").replace(/d/g, "t").replace(/[bv]/g, "p");
-}
-
-/**
- * checkSteps() drops people nobody mentioned, but reads only Roman letters and Devanagari.
- * For other scripts this adds the names that were said, also with an ending: "রিয়াকে" is Riya.
- */
-function withSpokenNames(words: string, steps: unknown): string {
-  if (!OTHER_INDIAN_SCRIPT.test(words) || !Array.isArray(steps)) return words;
-  const said = words.split(/[^\p{L}\p{M}]+/u).map(flatSound);
-  const names = steps.map((step) => clean(step?.to)).filter((name) => {
-    const sound = flatSound(name.split(/\s+/)[0] ?? "");
-    return sound !== "" && said.some((word) => word.startsWith(sound) && word.length - sound.length <= 4);
-  });
-  return [words, ...names].join(" ");
-}
-
 /** One spelling for "Aaryan", "Ariyan" and "Aryan". "Rohan" and "Rehan" stay two people. */
 const oneSpelling = (name: string) =>
   name.normalize("NFD").toLowerCase().replace(/[^a-z]/g, "").replace(/(.)\1+/g, "$1").replace(/iy/g, "y").replace(/w/g, "v");
@@ -146,19 +122,30 @@ function withoutGuessedOwner(summary: string, words: string, writer: string): st
   return summary.replace(new RegExp(`(?<![\\p{L}\\p{M}])${escaped(writer)}['’]s(?= )`, "giu"), "the");
 }
 
+/** "Aryan, please fill my form" from Mummy is about Mummy's form, never Aryan's. */
+function writersOwn(summary: string, words: string, writer: string, owner: string): string {
+  const spoken = words.split(/\s+/);
+  const isTheirs = spoken.some((word, i) =>
+    isUser(word.replace(/['’]s\b.*|[^\p{L}\p{M}]/gu, ""), owner) && (/['’]s\b/i.test(word) || /^(ka|ke|ki|का|के|की)$/i.test(spoken[i + 1] ?? "")));
+  if (!SAYS_WHOSE.test(words) || isTheirs) return summary;
+  // "Aryan's mother's form" is the same person twice.
+  return summary.replace(/([\p{L}\p{M}]+)['’]s(?:\s+(?:mother|mom|mum|mummy|father|dad|papa|friend)['’]s)?(?= )/giu,
+    (whole, name: string) => (isUser(name, owner) ? `${writer}'s` : whole));
+}
+
 function check(value: unknown, words: string, from: Asker, owner: string): Understood {
   const raw = value as Record<string, unknown> | null;
   if (raw?.sensitive === true) return SENSITIVE;
   if (typeof raw?.hasRequest !== "boolean") throw new SarvamError("Nirvah could not work that out.", true);
   if (!raw.hasRequest) return NO_REQUEST;
-  const summary = withoutGuessedOwner(forTheUser(clean(raw.summary), owner), words, from.name);
+  const summary = withoutGuessedOwner(writersOwn(forTheUser(clean(raw.summary), owner), words, from.name, owner), words, from.name);
   if (!summary) throw new SarvamError("Nirvah could not work that out.", true);
 
   const blocker = clean(raw.blocker) || null;
   const due = wholeDue(romanEnding(clean(raw.dueSpoken)), words);
   const dueWasSaid = NOT_ROMAN.test(words) || words.toLowerCase().includes(due.toLowerCase());
   // Nirvah never writes to the user. "Shop" alone is nobody the user could write to.
-  const steps = checkSteps(raw.steps, withSpokenNames(words, raw.steps), from.name, blocker !== null)
+  const steps = checkSteps(raw.steps, words, from.name, blocker !== null)
     .filter((step) => !/^(the )?(shop|store|dukaa?n|shopkeeper)$/i.test(step.to) && !isUser(step.to, owner));
   const tell = tellKind(summary, steps.map(({ to }) => to), true);
   return {

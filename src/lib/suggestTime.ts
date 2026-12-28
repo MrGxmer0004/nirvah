@@ -84,6 +84,8 @@ function plainWords(spoken: string): string {
   for (const [i, name] of ["saadhe", "sava", "paune"].entries()) {
     words = words.replace(new RegExp(HALVES[i][0].source.normalize("NFC"), "g"), ` ${name} `);
   }
+  // "Half past six" is a clock time, also without "o'clock".
+  words = words.replace(new RegExp(` (saadhe|sava|paune) (${NUMBER}) (?!(?:${MARK}) )`.normalize("NFC"), "g"), " $1 $2 baje ");
   return words.replace(/ (?:dedh|डेढ\u093c?) (?=baje|बजे)/g, " saadhe 1 ").replace(/ (?:dh?a+i|ढाई) (?=baje|बजे)/g, " saadhe 2 ");
 }
 
@@ -165,7 +167,7 @@ function namedDay(words: string, now: Date, sameDayIsOver: boolean): { day: numb
 type Allowed = { exact: number } | { passed: true } | { slots: number[] };
 
 /** Null when the words name no day or time. */
-function narrow(words: string, now: Date, slots: number[]): Allowed | null {
+function narrow(words: string, now: Date, slots: number[], onThatDay = true): Allowed | null {
   const before = has(words, BEFORE);
   const until = has(words, UNTIL);
   const part = PARTS.find(([pattern]) => has(words, pattern))?.[1] ?? null;
@@ -193,8 +195,13 @@ function narrow(words: string, now: Date, slots: number[]): Allowed | null {
     if (until) return { slots: [...inTime, limit] };
     return { slots: inTime.length ? inTime : [Math.max(limit - HOUR / 2, (now.getTime() + limit) / 2)] };
   }
-  // "Kal subah" names the slot itself. "Kal subah tak" leaves room before it.
-  if (!before && !until && slots.includes(limit)) return { slots: [limit] };
+  // "Kal subah" names the time itself. "Kal subah tak" leaves room before it.
+  if (!before && !until && hour !== null && limit > now.getTime()) return { slots: [limit] };
+  // "Sunday ko" is on that Sunday. "Sunday tak" may be earlier.
+  if (onThatDay && !before && !until && hour === null && named?.clear) {
+    const open = SLOT_HOURS.map((at) => midnight(now, day) + at * HOUR).filter((at) => at > now.getTime());
+    if (open.length > 0) return { slots: open };
+  }
   return { slots: slots.filter((at) => (before || hour === null ? at < limit : at <= limit)) };
 }
 
@@ -202,13 +209,15 @@ function narrow(words: string, now: Date, slots: number[]): Allowed | null {
 export function allowedTimes(summary: string, dueSpoken: string | null, now: Date): Allowed {
   const slots = allSlots(now);
   const said = plainWords(dueSpoken ?? "");
+  // "Tell Nikhil his Wednesday class is cancelled" has to reach him before Wednesday.
+  const onThatDay = !/^(tell|inform|let)\s/i.test(summary);
   if (!clockHour(said)) {
     // The model sometimes leaves the clock time out of the date words. Only a date that ends the summary is the task's own.
     const ending = plainWords(splitDate(summary)?.when ?? "");
-    if (clockHour(ending)) return narrow(`${said.trimEnd()}${ending}`, now, slots) ?? { slots };
+    if (clockHour(ending)) return narrow(`${said.trimEnd()}${ending}`, now, slots, onThatDay) ?? { slots };
   }
   // The date words may be in a language this file can't read. The summary is always in English.
-  return narrow(said, now, slots) ?? narrow(plainWords(summary), now, slots) ?? { slots };
+  return narrow(said, now, slots, onThatDay) ?? narrow(plainWords(summary), now, slots, onThatDay) ?? { slots };
 }
 
 function label(at: number, now: Date): string {
@@ -231,6 +240,7 @@ export function isTrueOf(reason: string, at: number, now: Date): boolean {
   const day = Math.floor((at - midnight(now, 0)) / DAY);
   if (PART_HOURS.some(([word, from, to]) => word.test(reason) && (hour < from || hour >= to))) return false;
   if ((SAYS_TODAY.test(reason) && day !== 0) || (/\btomorrow\b/i.test(reason) && day !== 1)) return false;
+  if (hour >= 18 && /\b(offices?|banks?|librar(y|ies)|workshops?)\b.*\bopen\b/i.test(reason)) return false;
   const named = DAY_NAMES.filter((name) => new RegExp(`\\b${name}`, "i").test(reason));
   return named.length === 0 || named.includes(DAY_NAMES[india.getUTCDay()]);
 }
