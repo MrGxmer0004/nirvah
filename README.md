@@ -56,12 +56,17 @@ People can also ask you directly. Share your own link, and they write or say wha
 
 * **Takes a task any way it comes.** Say it, type it, take a photo of a notice or a list, or let people ask through your link.
 * **Asks when something is missing.** If you say "Remind Tanishq to finish his homework at 4 pm tomorrow", it asks who asked you. It doesn't guess, and it doesn't give up.
-* **Keeps the time you said.** "4 pm tomorrow" stays 4 pm tomorrow. When no time was said, Sarvam 105B suggests one and gives a short reason. You can always change it.
+* **Keeps the time you said.** "4 pm tomorrow" stays 4 pm tomorrow, and it understands "in 10 minutes" and "ek ghante baad" (in an hour). When no time was said, Sarvam 105B suggests one and gives a short reason. You can always change it.
 * **Finds who can help.** When you can't do it yourself, it writes the message to someone who can.
 * **Lets them answer with one tap.** The message carries a private link. Your helper opens it without an app or a login, taps yes or no, and adds a few words if they like. Your task moves on by itself. A yes means they agreed, never that it's done.
-* **Reminds you with some character.** Pick a mood: soft, funny, dramatic or proud. You get an alert at the time you promised, one that morning, and at most two in the evenings.
+* **Reminds you on time, with some character.** Tap **Remind me** and your phone gets an alert at the time you promised, even when Nirvah is closed. You also get one that morning, and at most two in the evenings. The alerts are playful lines in Hindi written in English letters. Pick a mood: soft, funny, dramatic or proud. They stop once the task is done.
+* **Fits your calendar.** On Android, **Add to calendar** opens Google Calendar with the task and time filled in, and you press Save. An iPhone gets a calendar file. A laptop offers both.
+* **Works on a laptop too.** Most laptops can't send a text message, so there you can also send your messages through WhatsApp.
+* **Speaks your language.** The whole app opens in the language of your phone, in any of 11 languages. You can change it from the menu at the top.
 * **Replies in their language.** The person who asked gets a voice note in any of 11 languages. If the voice says a name wrong, you say it once and Nirvah remembers.
 * **Claims only what it knows.** If you reminded Rohan, the reply says you reminded Rohan. It never says Rohan has done it.
+
+**Built, but not switched on yet: Call for me.** Some tasks need a plumber or a shop, and nobody likes making that call. You say what you need, when, and the most you'd pay. A Sarvam voice agent then phones them, says that it is an AI assistant, and asks about the time and the price. It never agrees to more than your limit, never pays, and never shares your full address. If the answer isn't clear, you decide. We haven't made a real call from the app yet, so the button is hidden on the live site.
 
 ## Seven Sarvam products, each with a job
 
@@ -134,7 +139,6 @@ flowchart LR
 * **No invented people.** A helper nobody mentioned is dropped. If you never said who asked, Nirvah asks you.
 * **No false promises.** The reply is written only from what someone has confirmed.
 * **Tried by someone new.** A teammate's brother used it without help on 27 December. He found the voice problem listed below.
-* **Tried by another builder.** We swapped projects with the maker of [VRTalk](https://github.com/kwe26/vrtalk) on 28 December. On a Windows laptop, our SMS button and calendar file were no use, so the same day we added WhatsApp and Google Calendar for laptops.
 * **Safe from planted instructions.** One test recap tells the model to ignore its rules and message everyone. It passes.
 * **You stay in control.** Every message can be edited, and none is sent without you.
 
@@ -176,7 +180,7 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 ## What is not done yet
 
 * When Nirvah is opened from the phone's home screen, the voice input can miss words, so you may need to say it again. In our test it worked well in Chrome. We have since changed the button from hold to tap, and still have to test it again with new people.
-* The alert at the exact time you promised worked in our own test on 28 December. It can come up to half a minute late, and it has not been tried on many phones yet.
+* The alert at the exact time you promised worked in our own test on 28 December. It can come up to half a minute late, and we have not tried it on many phones yet.
 * Phone alerts work on Android. On an iPhone they work only when Nirvah is opened from the home screen. **Add to calendar** is there for every phone.
 * You mark every "yes" by hand.
 * Tasks do not sync between devices.
