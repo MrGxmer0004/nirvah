@@ -12,6 +12,7 @@ import { POST as transcribe } from "../src/app/api/transcribe/route";
 import { POST as understand } from "../src/app/api/understand/route";
 import { GET as status } from "../src/app/api/status/[statusCode]/route";
 import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
+import { addWords, bestFormat } from "../src/lib/recording";
 import { fullText, shownTopic, splitDate } from "../src/lib/shownTask";
 import { suggestTime } from "../src/lib/suggestTime";
 import { NO_ANSWERS, whatIsMissing, withAnswers } from "../src/lib/clarify";
@@ -691,6 +692,48 @@ test("a name the user has said is used by the voice, and nowhere else", async ()
     globalThis.fetch = realFetch;
     delete process.env.SARVAM_API_KEY;
   }
+});
+
+test("a recording goes to Saaras with the type and name of what is really in it", async () => {
+  // What the phones say they can record. The first two were read from Safari's own engine and Apple's notes.
+  const newIphone = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"], oldIphone = ["audio/mp4"];
+  assert.equal(bestFormat((format) => newIphone.includes(format)), "audio/webm;codecs=opus");
+  assert.equal(bestFormat((format) => oldIphone.includes(format)), "audio/mp4");
+  assert.equal(bestFormat(() => false), undefined);
+
+  const webm = [0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81], mp4 = [0, 0, 0, 0x20, ...Buffer.from("ftypiso5")], ogg = [...Buffer.from("OggS\0\0")];
+  const realFetch = globalThis.fetch;
+  process.env.SARVAM_API_KEY = "not-a-real-key";
+  let sent: File | undefined;
+  globalThis.fetch = async (_url, options) => {
+    sent = (options!.body as FormData).get("file") as File;
+    return Response.json({ transcript: "नमस्ते", language_code: "hi-IN" });
+  };
+  try {
+    for (const [bytes, claimed, name, type] of [
+      [webm, "audio/webm", "recap.webm", "audio/webm"], [mp4, "audio/mp4", "recap.mp4", "audio/mp4"], [ogg, "audio/ogg", "recap.ogg", "audio/ogg"],
+      // A phone that gives no type, or the wrong one.
+      [mp4, "", "recap.mp4", "audio/mp4"], [mp4, "audio/webm", "recap.mp4", "audio/mp4"], [webm, "audio/mp4", "recap.webm", "audio/webm"],
+    ] as const) {
+      const form = new FormData();
+      form.append("file", new Blob([new Uint8Array(bytes)], { type: claimed }), "recap");
+      const got = await transcribe(new Request("http://test/", { method: "POST", body: form }));
+      assert.equal(got.status, 200);
+      assert.deepEqual([sent!.name, sent!.type], [name, type], `${type} sent as "${claimed}"`);
+      assert.deepEqual([...new Uint8Array(await sent!.arrayBuffer())], [...bytes], "the sound itself is not touched");
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("a second recording is added after the first", () => {
+  assert.equal(addWords("", "Mummy ka chashma lana hai", 500), "Mummy ka chashma lana hai");
+  assert.equal(addWords("Mummy ka chashma lana hai ", "Saturday tak", 500), "Mummy ka chashma lana hai Saturday tak");
+  assert.equal(addWords(addWords(addWords("", "one", 500), "two", 500), "three", 500), "one two three");
+  assert.equal(addWords("Mummy asked me to ", "call the bank", 500), "Mummy asked me to call the bank");
+  assert.equal(addWords("abc", "defg", 6), "abc de"); // the box is full
 });
 
 test("someone to be told is not the one who asked", () => {
