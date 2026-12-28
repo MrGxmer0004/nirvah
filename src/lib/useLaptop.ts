@@ -12,3 +12,5 @@ function subscribe(changed: () => void) {
 }
 
 export const useLaptop = () => useSyncExternalStore(subscribe, () => matchMedia(LAPTOP).matches, () => false);
+
+export const useAndroid = () => useSyncExternalStore(() => () => {}, () => /Android/.test(navigator.userAgent), () => false);

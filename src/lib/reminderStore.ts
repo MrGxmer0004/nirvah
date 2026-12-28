@@ -2,6 +2,7 @@
 import { indiaDay } from "./indiaTime";
 import type { Alert, PushAddress } from "./push";
 import { pickReminder, type ReminderKind, type ReminderTask } from "./reminders";
+import { bookAlert, canBook } from "./timer";
 import { DAY_SECONDS, KEEP_SECONDS, StoreError, database, hashOf, looksLikeCode, type Key } from "./store";
 
 const TASKS_A_PHONE = 50;
@@ -19,6 +20,8 @@ const KEYS = {
   reminder: (phone: string, id: string): Key => `nirvah:reminder:${phone}:${id}`,  // Reminder
   sent: (phone: string, id: string): Key => `nirvah:reminders-sent:${phone}:${id}`, // evening alerts since the task last changed
   dayAlert: (phone: string, id: string): Key => `nirvah:day-alert:${phone}:${id}`, // the promised time of the last promised-day alert
+  timer: (phone: string, id: string): Key => `nirvah:timer:${phone}:${id}`, // the promised time its timer is set for
+  onTime: (phone: string, id: string, at: string): Key => `nirvah:on-time:${phone}:${id}:${at}`,
   now: (phone: string): Key => `nirvah:send-now:${phone}:${indiaDay(Date.now())}`,
   job: (phone: string, kind: ReminderKind): Key => `nirvah:job:${kind}:${phone}:${indiaDay(Date.now())}`,
 };
@@ -50,12 +53,21 @@ async function remindersOf(phone: string): Promise<ReminderTask[]> {
   });
 }
 
-const keysOf = (phone: string, id: string) => [KEYS.reminder(phone, id), KEYS.sent(phone, id), KEYS.dayAlert(phone, id)];
+const keysOf = (phone: string, id: string) => [KEYS.reminder(phone, id), KEYS.sent(phone, id), KEYS.dayAlert(phone, id), KEYS.timer(phone, id)];
 
 async function forgetPhone(phone: string): Promise<void> {
   const ids = await database().setMembers(KEYS.ids(phone));
   await database().remove([KEYS.phone(phone), KEYS.ids(phone), ...ids.flatMap((id) => keysOf(phone, id))]);
   await database().removeFromSet(KEYS.phones, [phone]);
+}
+
+/**
+ * Asks for an alert at the promised time. A timer can only be set a few days ahead, so the daily jobs call this again.
+ * An old timer is never cancelled: when it rings, sendOnTime sees that the time has changed.
+ */
+async function setTimer(phone: string, id: string, promisedAt: string | null): Promise<void> {
+  if (!promisedAt || !canBook(promisedAt) || (await database().get(KEYS.timer(phone, id))) === promisedAt) return;
+  if (await bookAlert({ phone, id, at: promisedAt })) await database().set(KEYS.timer(phone, id), promisedAt, KEEP_SECONDS);
 }
 
 /** "Remind me". Everything saved here ends 30 days later. */
@@ -69,6 +81,7 @@ export async function turnOnReminder(phoneKey: string, address: PushAddress, id:
   await database().remove([KEYS.sent(phone, id)]);
   await database().addToSet(KEYS.ids(phone), id, KEEP_SECONDS);
   await database().addToSet(KEYS.phones, phone, KEEP_SECONDS);
+  await setTimer(phone, id, reminder.promisedAt);
 }
 
 /** The task has changed, so it gets its two evenings again. The 30 days go on. */
@@ -76,6 +89,7 @@ export async function changeReminder(phoneKey: string, id: string, reminder: Rem
   const phone = phoneOf(phoneKey);
   if (!(await database().replace(KEYS.reminder(phone, id), JSON.stringify(reminder)))) throw gone();
   await database().remove([KEYS.sent(phone, id)]);
+  await setTimer(phone, id, reminder.promisedAt);
 }
 
 /** Deletes what was saved for this task, and the phone's address with the last one. */
@@ -118,6 +132,8 @@ async function remindPhone(phone: string, kind: ReminderKind, send: Send): Promi
     return false;
   }
   const tasks = await remindersOf(phone);
+  const timers = await Promise.allSettled(tasks.map(({ id, promisedAt }) => setTimer(phone, id, promisedAt)));
+  if (timers.some(({ status }) => status === "rejected")) console.error("A timer was not set. The next daily job tries again.");
   const picked = alertFor(tasks, kind);
   // Vercel may start the same job twice.
   if (!picked || (await database().count(KEYS.job(phone, kind), 2 * DAY_SECONDS)) > 1) return false;
@@ -130,6 +146,28 @@ async function remindPhone(phone: string, kind: ReminderKind, send: Send): Promi
       ? database().count(KEYS.sent(phone, id), KEEP_SECONDS)
       : database().set(KEYS.dayAlert(phone, id), promisedAt ?? "", KEEP_SECONDS)));
   return true;
+}
+
+/** The timer of one task rang. Nothing is sent when the task is done, or was moved to another time. */
+export async function sendOnTime(phone: string, id: string, at: string, send: Send): Promise<boolean> {
+  const [address, tasks] = await Promise.all([database().get(KEYS.phone(phone)), remindersOf(phone)]);
+  const task = tasks.find((one) => one.id === id);
+  if (!address || !task || task.promisedAt !== at) return false;
+  const picked = alertFor([task], "on_time");
+  // The timer may ring twice.
+  if (!picked || (await database().count(KEYS.onTime(phone, id, at), KEEP_SECONDS)) > 1) return false;
+  let sent: boolean;
+  try {
+    // Its own tag, so two tasks at the same time both stay on the screen.
+    sent = await send(JSON.parse(address) as PushAddress, { ...picked.alert, tag: `nirvah-${id}` });
+  } catch (error) {
+    await database().remove([KEYS.onTime(phone, id, at)]); // the timer tries again
+    throw error;
+  }
+  if (!sent) await forgetPhone(phone);
+  // After this, "today is the day" would come too late.
+  else await database().set(KEYS.dayAlert(phone, id), at, KEEP_SECONDS);
+  return sent;
 }
 
 /** A daily job: at most one alert for each phone. One phone that fails does not stop the rest. */

@@ -5,7 +5,7 @@ import { StoreError } from "./store";
 
 /** Where a browser gets its alerts, and the keys that only this browser can read them with. */
 export interface PushAddress { endpoint: string; keys: { p256dh: string; auth: string } }
-export interface Alert { title: string; body: string; url: string }
+export interface Alert { title: string; body: string; url: string; tag?: string }
 
 // Our server sends requests to this address, so it must be one of the four companies that run push for browsers.
 const PUSH_HOSTS = [

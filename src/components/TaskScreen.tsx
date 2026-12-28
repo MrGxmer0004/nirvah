@@ -35,6 +35,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
   useHelpAnswers(task);
   const name = task.understood.askedBy?.name ?? "";
   const words = fullText(task);
+  const canRemind = task.promisedAt && !task.understood.sensitive;
 
   /** Tells the asker's page first, so the two never disagree. */
   async function save(update: () => Promise<void>, change: (current: SavedTask) => SavedTask) {
@@ -127,6 +128,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
           <p className="break-words whitespace-pre-wrap">{words}</p>
         </Card>
       )}
+      {canRemind && !task.remind && <RemindMe task={task} />}
       {task.promisedAt && pickingSince === null && (
         <div className="grid grid-cols-2 gap-3">
           <Button className="px-3!" onClick={() => setPickingSince(Date.now())}>{t("changeTime")}</Button>
@@ -157,7 +159,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
         />
       ))}
       <CallForMe task={task} />
-      {task.promisedAt && !task.understood.sensitive && <RemindMe task={task} />}
+      {canRemind && task.remind && <RemindMe task={task} />}
       {task.steps.length === 0 && !adding && (
         <>
           <Card>

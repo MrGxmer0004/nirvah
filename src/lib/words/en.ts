@@ -204,7 +204,7 @@ export const EN = {
   remindMe: "Remind me",
   turningOn: "Turning them on…",
   remindersOn: "Reminders are on",
-  remindersWhen: "Two evenings at most, until something changes. And once on the morning of the day you promised.",
+  remindersWhen: "You get an alert at the time you promised. Two evenings at most, until something changes. And once on the morning of the day you promised.",
   remindersPrivacy: "Saves this phone's alert address, who asked, the task, its time and the mood on our server, until it's done or for 30 days.",
   mood: "Mood",
   moodSurprise: "Surprise me",

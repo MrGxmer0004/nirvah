@@ -5,7 +5,7 @@ import { problemText } from "./api";
 import { askerText, dayAndTimeIn, fill, HTML_LANG } from "./askerText";
 import { LANGUAGE_NAMES, type AskLanguage } from "./asks";
 import { useStored, writeStored } from "./browserStore";
-import { dayAndTime, shortDayAndTime } from "./indiaTime";
+import { dayAndTime, indiaDay, shortDayAndTime } from "./indiaTime";
 import { EN, type AppLines, type LineKey } from "./words/en";
 
 // The language of the screens: the one picked in the menu, or else the one the phone is set to.
@@ -107,6 +107,12 @@ export function textIn(language: AskLanguage, lines: AppLines) {
       return detail ? `${lines.failed} ${detail}` : lines.failed;
     },
     time: (iso: string) => timed("dayTime", iso),
+    /** Only "6 PM" when that is today, or else the day too. */
+    soonTime(iso: string, now: number): string {
+      if (indiaDay(Date.parse(iso)) !== indiaDay(now)) return timed("dayTime", iso, true);
+      const written = dayAndTime(iso);
+      return (english ? null : dayAndTimeIn(language, written)?.time) ?? written.split(", ")[1];
+    },
     byTime: (iso: string, short = false) => timed("byTime", iso, short),
     yesByTime: (iso: string) => timed("yesByTime", iso, true),
     /** "Mummy and Rohan are waiting on you", with each person named once. */

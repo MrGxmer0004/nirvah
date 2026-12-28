@@ -67,12 +67,19 @@ const CLOCK = new RegExp(` (?:(?<half>saadhe|sava|paune) )?(?:(?<hour>${NUMBER})
 // "4 se 5 baje" is a stretch of time, not one.
 const RANGE = new RegExp(` (?:${NUMBER}) (?:(?:${MARK}) )?(?:(?:se|to|and|aur|ya|or|से|या|और) )?(?:${NUMBER}) (?:${MARK}) `);
 
+const COUNT = `(?<count>\\d{1,3}|${NUMBERS.join("|")}|an?|half an|aadh[ea]|आधे|आधा)`;
+const UNIT = "(?:(?<minutes>minutes?|mins?|मिनट)|(?<hours>hours?|hrs?|ghant[ea]|घंटे|घंटा|घण्टे))";
+// "In 10 minutes" or "ek ghante baad". Not "for 30 minutes", which is how long it takes.
+const FROM_NOW = [`in ${COUNT} ${UNIT}`, `${COUNT} ${UNIT} (?:mein|me|main|baad|bad|में|बाद|later|from now)`]
+  .map((pattern) => new RegExp(` ${pattern} `.normalize("NFC")));
+
 const has = (words: string, pattern: RegExp | string) =>
   new RegExp(` (?:${typeof pattern === "string" ? pattern : pattern.source}) `.normalize("NFC")).test(words);
 
 /** Small letters and single spaces, with one spelling for the words around a clock time. */
 function plainWords(spoken: string): string {
   let words = spoken.normalize("NFC").toLowerCase()
+    .replace(/[∶：꞉]/g, ":")
     .replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966))
     .replace(/(\d)[.:](?=\d\d(?!\d))/g, "$1:")
     .replace(/(^|[\s\d])([ap])(?:\.\s?m\b\.?| m\b)/g, "$1 $2m")
@@ -129,6 +136,24 @@ function clockHour(words: string): { hour: number; sure: boolean } | null {
   return { hour: hour + minutes, sure };
 }
 
+/** The minutes in "in 10 minutes" or "ek ghante baad", or null. */
+function minutesFromNow(words: string): number | null {
+  const said = FROM_NOW.map((pattern) => words.match(pattern)?.groups).find(Boolean);
+  if (!said) return null;
+  const { count } = said;
+  const number = /^\d/.test(count) ? Number(count)
+    : /^an?$/.test(count) ? 1
+      : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`.normalize("NFC")).test(count)) + 1 || 0.5;
+  return Math.round(number * (said.hours ? 60 : 1)) || null;
+}
+
+/** Something for today, said when the usual times are over: about an hour from now, and never after midnight. */
+function laterToday(now: Date): number {
+  const inAnHour = Math.ceil((now.getTime() + 45 * 60_000) / (15 * 60_000)) * 15 * 60_000;
+  const lastMinute = midnight(now, 1) - 60_000;
+  return inAnHour <= lastMinute ? inAnHour : Math.max(lastMinute, now.getTime() + 60_000);
+}
+
 /** Days from today to "5 January", up to a year. */
 function namedDate(words: string, now: Date): number | null {
   for (const [month, names] of MONTHS.entries()) {
@@ -170,6 +195,8 @@ type Allowed = { exact: number } | { passed: true } | { slots: number[] };
 function narrow(words: string, now: Date, slots: number[], onThatDay = true): Allowed | null {
   const before = has(words, BEFORE);
   const until = has(words, UNTIL);
+  const wait = minutesFromNow(words);
+  if (wait && !before) return { exact: Math.ceil((now.getTime() + wait * 60_000) / 60_000) * 60_000 };
   const part = PARTS.find(([pattern]) => has(words, pattern))?.[1] ?? null;
   const clock = clockHour(words);
   let hour = clock?.hour ?? part;
@@ -202,7 +229,9 @@ function narrow(words: string, now: Date, slots: number[], onThatDay = true): Al
     const open = SLOT_HOURS.map((at) => midnight(now, day) + at * HOUR).filter((at) => at > now.getTime());
     if (open.length > 0) return { slots: open };
   }
-  return { slots: slots.filter((at) => (before || hour === null ? at < limit : at <= limit)) };
+  const inTime = slots.filter((at) => (before || hour === null ? at < limit : at <= limit));
+  // "Aaj" said at 10 PM is still today, not tomorrow evening.
+  return { slots: inTime.length === 0 && day === 0 && has(words, TODAY) ? [laterToday(now)] : inTime };
 }
 
 /** What the words allow in the next 7 days, or later if they name a later date. */

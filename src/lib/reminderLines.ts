@@ -61,6 +61,14 @@ export const TASK_LINES = {
   health: { mood: "proud", line: "Sehat pe dhyaan? Bilkul samajhdaar insaan." },
 } satisfies Record<string, { mood: Mood; line: string }>;
 
+/** For the alert at the promised time itself. */
+export const ON_TIME_LINES: Record<Mood, string> = {
+  soft: "Yeh raha woh time. {name} ke liye: {task}",
+  funny: "Tring tring! {name} ke kaam ka number aa gaya: {task}",
+  dramatic: "Lights, camera, action! {name} ka kaam, abhi: {task}",
+  proud: "Ab tumhari baari hai. {name} ka kaam: {task}",
+};
+
 /** For more than one task. {names} is "Mummy, Rohan aur 1 aur". */
 export const GROUP_LINES: Record<Mood, string> = {
   soft: "{names} ke kaam yaad rahein. Ek chun lo, baaki baad mein.",

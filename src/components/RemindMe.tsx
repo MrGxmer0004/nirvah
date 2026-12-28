@@ -14,11 +14,13 @@ const MOODS: Record<MoodChoice, LineKey> = {
 
 /** Phone alerts for one task. Off until the user taps "Remind me". */
 export function RemindMe({ task }: { task: SavedTask }) {
-  const { t, known } = useText();
+  const { t, known, soonTime } = useText();
+  const [now] = useState(() => Date.now());
   const [working, setWorking] = useState<"on" | "now" | "stop" | null>(null);
   const [problem, setProblem] = useState("");
   const [sent, setSent] = useState("");
-  const { remind } = task;
+  const { remind, promisedAt } = task;
+  const at = promisedAt && Date.parse(promisedAt) > now ? `: ${soonTime(promisedAt, now)}` : "";
 
   async function run(what: "on" | "now" | "stop", work: () => Promise<string>) {
     if (working) return;
@@ -29,7 +31,7 @@ export function RemindMe({ task }: { task: SavedTask }) {
     setWorking(null);
   }
 
-  const now = async () => {
+  const sendNow = async () => {
     const answer = await sendOneNow(task.id);
     if ("problem" in answer) return answer.problem;
     setSent(answer.left ? t("sentLeft", { count: answer.left }) : t("sentNoneLeft"));
@@ -55,7 +57,7 @@ export function RemindMe({ task }: { task: SavedTask }) {
               {Object.entries(MOODS).map(([mood, label]) => <option key={mood} value={mood}>{t(label)}</option>)}
             </select>
           </label>
-          <Button disabled={working !== null} onClick={() => run("now", now)}>
+          <Button disabled={working !== null} onClick={() => run("now", sendNow)}>
             {working === "now" ? <><Spinner />{t("sending")}</> : t("sendMeOne")}
           </Button>
           {sent && <p role="status" className="text-center text-soft">{sent}</p>}
@@ -64,7 +66,7 @@ export function RemindMe({ task }: { task: SavedTask }) {
       ) : (
         <>
           <Button disabled={working !== null} onClick={() => run("on", () => turnOnReminders(task))}>
-            {working === "on" ? <><Spinner />{t("turningOn")}</> : <><BellIcon />{t("remindMe")}</>}
+            {working === "on" ? <><Spinner />{t("turningOn")}</> : <><BellIcon />{t("remindMe")}{at}</>}
           </Button>
           <p className="text-soft">
             {t("remindersPrivacy")}

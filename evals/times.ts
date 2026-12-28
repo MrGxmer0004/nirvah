@@ -53,11 +53,23 @@ const CASES: [string, string, string, number, string?][] = [
   ["kal tak", "2026-12-27T10:00", "2026-12-27T20:00", 3, "2026-12-26T23:30"],
   ["kal tak", "2026-12-27T10:00", "2026-12-28T20:00", 6, "2026-12-27T02:00"],
   ["Saturday tak", "2026-12-27T10:00", "2027-01-02T20:00", 21, "2026-12-26T21:00"],
+  // Today stays today, also when the usual times are over.
+  ["today", "2026-12-28T23:30", "2026-12-28T23:30", 1, "2026-12-28T22:43"],
+  ["aaj raat tak", "2026-12-28T23:30", "2026-12-28T23:30", 1, "2026-12-28T22:43"],
+  ["आज", "2026-12-28T23:59", "2026-12-28T23:59", 1, "2026-12-28T23:40"],
+  ["tonight", "2026-12-28T23:15", "2026-12-28T23:15", 1, "2026-12-28T22:30"],
+  ["shaam ko", "2026-12-29T18:00", "2026-12-29T18:00", 1, "2026-12-28T22:43"],
   ["Friday tak", "2026-12-31T10:00", "2027-01-01T20:00", 6, "2026-12-31T09:00"],
 ];
 
 // Words with a clock time, and the time they mean, or "passed". The third is the summary, when the words alone don't say it.
 const EXACT: [string, string, string?, string?][] = [
+  ["10:45 PM today", "2026-12-28T22:45", undefined, "2026-12-28T22:43"],
+  ["10∶45 PM today", "2026-12-28T22:45", undefined, "2026-12-28T22:43"],
+  ["in 10 minutes", "2026-12-28T22:53", undefined, "2026-12-28T22:43"],
+  ["in half an hour", "2026-12-28T23:13", undefined, "2026-12-28T22:43"],
+  ["ek ghante baad", "2026-12-28T23:43", undefined, "2026-12-28T22:43"],
+  ["10 मिनट में", "2026-12-28T22:53", undefined, "2026-12-28T22:43"],
   ["at 4pm tomorrow", "2026-12-27T16:00"],
   ["tomorrow at 4", "2026-12-27T16:00"],
   ["at 4 tomorrow", "2026-12-27T16:00"],

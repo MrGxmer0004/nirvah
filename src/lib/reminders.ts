@@ -1,9 +1,9 @@
-import { GROUP_LINES, REMINDER_LINES, TASK_LINES, WHEN_LINES } from "./reminderLines";
+import { GROUP_LINES, ON_TIME_LINES, REMINDER_LINES, TASK_LINES, WHEN_LINES } from "./reminderLines";
 
 // Only the words and the rules. Nothing here sends or saves anything.
 
 export type Mood = "soft" | "funny" | "dramatic" | "proud";
-export type ReminderKind = "evening" | "promised_day";
+export type ReminderKind = "evening" | "promised_day" | "on_time";
 
 export interface ReminderTask {
   id: string;
@@ -18,6 +18,7 @@ export interface ReminderTask {
   closed: boolean;
 }
 
+const TITLES: Record<ReminderKind, string> = { evening: "Shaam ki yaad", promised_day: "Aaj ka vaada", on_time: "Time ho gaya" };
 const MAX_EVENINGS = 2; // then silence in the evening, until the task changes
 const MAX_BODY = 120;
 const MAX_NAME = 24;
@@ -70,6 +71,7 @@ function whoIsWaiting(tasks: ReminderTask[], max: number): string {
 function isDue(task: ReminderTask, kind: ReminderKind, today: string): boolean {
   if (task.closed || task.done || task.sensitive) return false;
   if (kind === "evening") return task.sentCount < MAX_EVENINGS;
+  if (kind === "on_time") return true; // the timer in reminderStore already checked the time
   return dayOf(task.promisedAt) === today && task.dayAlertFor !== task.promisedAt;
 }
 
@@ -168,11 +170,11 @@ export function pickReminder(
   const [task] = due;
   const seed = `${task.id} ${today} ${kind}`;
   const mood = task.mood === "surprise" ? pick(MOODS, seed) : task.mood;
-  const title = `${kind === "evening" ? "Shaam ki yaad" : "Aaj ka vaada"}: ${whoIsWaiting(due, MAX_NAME)}`;
+  const title = `${TITLES[kind]}: ${whoIsWaiting(due, MAX_NAME)}`;
   const taskIds = due.map(({ id }) => id);
   if (due.length > 1) return { title, body: fill(GROUP_LINES[mood], { names: whoIsWaiting(due, MAX_NAME - 6) }), taskIds };
 
-  const line = lineFor(task, kind, mood, now, seed);
+  const line = kind === "on_time" ? ON_TIME_LINES[mood] : lineFor(task, kind, mood, now, seed);
   const name = shorten(task.name, MAX_NAME);
   const room = MAX_BODY - fill(line, { name, task: "" }).length;
   return { title, body: fill(line, { name, task: shorten(task.summary, room) }), taskIds };

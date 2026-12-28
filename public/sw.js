@@ -3,12 +3,12 @@
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (event) => {
-  const { title, body, url } = event.data.json();
+  const { title, body, url, tag = "nirvah" } = event.data.json();
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       icon: "/icon",
-      tag: "nirvah", // a new alert takes the place of the last one
+      tag, // a new alert takes the place of the last one with the same tag
       renotify: true,
       data: { url },
       actions: [{ action: "open", title: "Open" }],
