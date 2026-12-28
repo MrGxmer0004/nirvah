@@ -5,10 +5,10 @@ import { post, problemText } from "@/lib/api";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { savedNames } from "@/lib/names";
 import { confirmedFacts, replyForPage, type SavedTask } from "@/lib/tasks";
-import { Spinner } from "./icons";
+import { Spinner, TickIcon } from "./icons";
 import { ReplyCard } from "./ReplyCard";
 import { SendReply } from "./SendReply";
-import { Button, Problem, fieldStyle, quoteStyle, titleStyle } from "./ui";
+import { Button, Card, Problem, fieldStyle, quoteStyle, titleStyle } from "./ui";
 
 interface Reply { text: string; spoken: string; original: string; translated: boolean; audioBase64: string | null }
 
@@ -33,7 +33,9 @@ export function TellScreen({
   const [problem, setProblem] = useState("");
   const asker = task.understood.askedBy;
   if (!asker) return null;
-  const key = `${task.id}:${task.language}`;
+  // The facts are part of the key: when a helper changes their mind, the reply made before is no longer true.
+  const keyFor = (language: AskLanguage) => [task.id, language, ...confirmedFacts(task)].join("\n");
+  const key = keyFor(task.language);
   const reply = made.get(key);
   const replyText = reply?.text ?? task.replyText;
 
@@ -67,6 +69,12 @@ export function TellScreen({
   return (
     <div className="fade-in flex flex-col gap-4">
       <h1 className={titleStyle}>Tell {asker.name}</h1>
+      {task.steps.filter(({ help }) => help?.answer === "yes").map(({ id, to, help }) => (
+        <Card key={id} aria-label={`Answer from ${to}`} className="flex flex-col gap-2">
+          <p className="flex gap-2 text-good [&>svg]:mt-0.5"><TickIcon />{to} said yes.</p>
+          {help?.note && <blockquote className={`${quoteStyle} whitespace-pre-wrap`}>{help.note}</blockquote>}
+        </Card>
+      ))}
       {/* Someone who sent an ask has already chosen their language. */}
       {!task.askId && (
         <label className="flex flex-col gap-1">
@@ -78,7 +86,7 @@ export function TellScreen({
             onChange={(event) => {
               const language = event.target.value as AskLanguage;
               setProblem("");
-              const before = made.get(`${task.id}:${language}`);
+              const before = made.get(keyFor(language));
               onChange({ language, replyText: before?.text ?? null, replySpoken: before?.spoken ?? null });
             }}
           >

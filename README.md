@@ -58,6 +58,7 @@ People can also ask you directly. Share your own link, and they write or say wha
 * **Asks when something is missing.** If you say "Remind Tanishq to finish his homework at 4 pm tomorrow", it asks who asked you. It doesn't guess, and it doesn't give up.
 * **Keeps the time you said.** "4 pm tomorrow" stays 4 pm tomorrow. When no time was said, Sarvam 105B suggests one and gives a short reason. You can always change it.
 * **Finds who can help.** When you can't do it yourself, it writes the message to someone who can.
+* **Lets them answer with one tap.** The message carries a private link. Your helper opens it without an app or a login, taps yes or no, and adds a few words if they like. Your task moves on by itself. A yes means they agreed, never that it's done.
 * **Reminds you with some character.** Pick a mood: soft, funny, dramatic or proud. You get at most two evening alerts for a task, and one on the day you promised.
 * **Replies in their language.** The person who asked gets a voice note in any of 11 languages. If the voice says a name wrong, you say it once and Nirvah remembers.
 * **Claims only what it knows.** If you reminded Rohan, the reply says you reminded Rohan. It never says Rohan has done it.
@@ -163,7 +164,9 @@ Built with Next.js, TypeScript and Tailwind CSS. The Sarvam key stays on the ser
 
 ## Your data
 
-Tasks you add yourself are saved only in your browser, unless you tap **Remind me** on one. So are the names you say to correct the voice. What people ask you through your link is kept on our server for 30 days, then deleted.
+Tasks you add yourself are saved only in your browser, unless you tap **Remind me** on one or send a helper a message about it. So are the names you say to correct the voice. What people ask you through your link is kept on our server for 30 days, then deleted.
+
+When you send a helper a message, Nirvah adds a link where they can answer with one tap. For that link, the message, your first name and their answer are kept on our server for 30 days. The link is made only when you tap **Send** or **Copy**, and never for a sensitive task.
 
 **Remind me** saves your phone's alert address, who asked, the task, the time you promised and the mood you picked. This is deleted when the task is finished, or after 30 days. The alert goes to your phone through your browser's own push service, and only your browser can read it. **Add to calendar** makes the file on your phone and sends nothing. On a laptop, **Google Calendar** and **Send on WhatsApp** open those sites with the words filled in, only when you tap them.
 
