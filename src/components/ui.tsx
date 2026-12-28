@@ -35,7 +35,7 @@ export function Accented({ text, accent }: { text: string; accent: string }) {
 /** The small green line above a list. */
 export function Label({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="flex items-center gap-2 font-medium tracking-wider text-accent uppercase">
+    <h2 className="flex items-center gap-2 font-medium tracking-wider text-accent uppercase [&:not(:lang(en))]:tracking-normal">
       <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
       {children}
     </h2>

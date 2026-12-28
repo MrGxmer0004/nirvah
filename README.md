@@ -108,7 +108,7 @@ Someone who asks you for something can read the page, write or speak their reque
 | Tamil | Yes | Yes | Nila |
 | Telugu | Yes | Yes | Kavitha |
 
-Your own screens are in English, and you can speak to Nirvah in Hindi, English or a mix. The language list is in [`asks.ts`](src/lib/asks.ts) and the voices are in [`speak.ts`](src/lib/speak.ts).
+Nirvah opens in the language your phone or browser is set to, on your own screens, the page of the person asking and the helper's page. If you'd like another one, pick it from the menu at the top and Nirvah remembers. It reads only the browser's language list, never your location. Task summaries and messages to helpers are still written in English or a Hindi and English mix. The lines of the app are in [`src/lib/words`](src/lib/words). The language list is in [`asks.ts`](src/lib/asks.ts) and the voices are in [`speak.ts`](src/lib/speak.ts).
 
 Sarvam was fast enough to use right after a call. In three runs on the live app, the text took under 2 seconds, the task under 1 second, and the Hindi voice reply under 3 seconds. Replies in the translated languages took about 5 seconds in our tests.
 
@@ -178,7 +178,7 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 * Phone alerts work on Android. On an iPhone they work only when Nirvah is opened from the home screen. **Add to calendar** is there for every phone.
 * You mark every "yes" by hand.
 * Tasks do not sync between devices.
-* The translated replies have not been read by native speakers yet.
+* The translated replies and the app's own lines in other languages have not been read by native speakers yet.
 * Photos can be JPG or PNG, one page at a time. Reading one can take half a minute.
 
 ### Known issues

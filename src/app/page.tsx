@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AskScreen } from "@/components/AskScreen";
+import { LanguageMenu } from "@/components/LanguageMenu";
 import { NewAskCard } from "@/components/NewAskCard";
 import { ShareLink } from "@/components/ShareLink";
 import { SuggestedTime, type Suggestion } from "@/components/SuggestedTime";
@@ -11,41 +12,36 @@ import { ArrowLeftIcon, ArrowRightIcon, ClockIcon, PlusIcon, TickIcon } from "@/
 import { Accented, Button, Grey, Label, Problem, titleStyle } from "@/components/ui";
 import { post } from "@/lib/api";
 import { APP_NAME } from "@/lib/config";
-import { fromIndia, inDays, shortDayAndTime } from "@/lib/indiaTime";
+import { fromIndia, inDays } from "@/lib/indiaTime";
+import { useText } from "@/lib/language";
 import { useOwner } from "@/lib/ownerStore";
 import { syncReminders } from "@/lib/remind";
 import { useAsks } from "@/lib/useAsks";
 import { addTask, changeTask, openTask, removeTask, useOpenTaskId, useTasks } from "@/lib/taskStore";
 import { shownTopic } from "@/lib/shownTask";
 import { mustCheckFirst, newTask, taskState, type SavedTask, type TaskState } from "@/lib/tasks";
+import type { LineKey } from "@/lib/words/en";
 
-const STATUS: Record<TaskState, string> = {
-  needs_approval: "Messages to check",
-  waiting: "Asked, not confirmed yet",
-  stuck: "Needs someone else",
-  arranged: "They said yes, not done yet",
-  ready_to_tell: "Confirmed, tell them",
-  closed: "They know",
+const STATUS: Record<TaskState, LineKey> = {
+  needs_approval: "statusCheck",
+  waiting: "statusAsked",
+  stuck: "statusStuck",
+  arranged: "statusArranged",
+  ready_to_tell: "statusTell",
+  closed: "statusKnow",
 };
 
-function statusOf(task: SavedTask): string {
+function statusOf(task: SavedTask): LineKey {
   const state = taskState(task);
-  if (mustCheckFirst(task)) return "Check this one first";
-  if (state === "closed" && task.tellMe === false) return "Done";
-  if (state === "arranged" && task.understood.tell) return "Message sent";
-  return state === "needs_approval" && task.steps.length === 0 ? "Only you can do this one" : STATUS[state];
-}
-
-/** "Mummy and Rohan are waiting on you", with each person named once. */
-function waitingLine(names: string[]): string {
-  const people = [...new Map(names.map((name) => [name.trim().toLowerCase(), name.trim()])).values()];
-  if (people.length === 0) return "";
-  if (people.length === 1) return `${people[0]} is waiting on you`;
-  if (people.length > 3) return `${people[0]}, ${people[1]} and ${people.length - 2} others are waiting on you`;
-  return `${people.slice(0, -1).join(", ")} and ${people.at(-1)} are waiting on you`;
+  if (mustCheckFirst(task)) return "checkFirst";
+  if (state === "closed" && task.tellMe === false) return "done";
+  if (state === "arranged" && task.understood.tell) return "messageSent";
+  return state === "needs_approval" && task.steps.length === 0 ? "onlyYou" : STATUS[state];
 }
 
 export default function Home() {
+  const text = useText();
+  const { t } = text;
   const tasks = useTasks();
   const openId = useOpenTaskId();
   const [checkingId, setCheckingId] = useState("");
@@ -66,7 +62,7 @@ export default function Home() {
 
   const newAsks = asks.filter((ask) => ask.status === "new");
   const openTasks = tasks.filter((one) => taskState(one) !== "closed");
-  const waiting = waitingLine([
+  const waiting = text.waitingFor([
     ...newAsks.map((ask) => ask.from.name),
     ...openTasks.flatMap((one) => one.understood.askedBy?.name ?? []),
   ]);
@@ -87,34 +83,35 @@ export default function Home() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6">
-      <header className="flex min-h-12 items-center justify-between">
-        {task && taskState(task) !== "closed" && <Button className="px-4!" onClick={() => openTask("")}><ArrowLeftIcon />All tasks</Button>}
+    <div lang={text.lang} className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6">
+      <header className="flex min-h-12 items-center justify-between gap-3">
+        {task && taskState(task) !== "closed" && <Button className="px-4!" onClick={() => openTask("")}><ArrowLeftIcon />{t("allTasks")}</Button>}
         <p className="font-serif text-3xl tracking-tight">{APP_NAME}</p>
+        {!task && <LanguageMenu />}
       </header>
       <main className="flex flex-1 flex-col gap-8">
         {!task && (
           <>
             {loading && (
-              <div role="status" aria-label="Checking for new asks" className="flex flex-col gap-6">
+              <div role="status" aria-label={t("checkingAsks")} className="flex flex-col gap-6">
                 <Grey className="h-11 w-4/5" />
                 <Grey className="h-80 w-full" />
               </div>
             )}
-            {!loading && waiting && <h1 className={titleStyle}><Accented text={waiting} accent="waiting on you" /></h1>}
+            {!loading && waiting && <h1 className={titleStyle}><Accented text={waiting} accent={t("waitingAccent")} /></h1>}
             {newAsks.length > 0 && (
               <section className="flex flex-col gap-3">
-                <Label>New asks</Label>
+                <Label>{t("newAsks")}</Label>
                 {newAsks.map((ask) => <NewAskCard key={ask.id} ask={ask} now={now} onAnswered={replace} />)}
               </section>
             )}
             {failed && (
               <div className="flex flex-col gap-3">
-                <Problem>New asks could not be checked.</Problem>
-                <Button onClick={check}>Try again</Button>
+                <Problem>{t("asksFailed")}</Problem>
+                <Button onClick={check}>{t("tryAgain")}</Button>
               </div>
             )}
-            <TaskList title="Still open" tasks={openTasks} />
+            <TaskList title={t("stillOpen")} tasks={openTasks} />
             {!loading && (
               <div className={`flex flex-col ${boxOpen ? "gap-8" : "gap-3"}`}>
                 {boxOpen ? (
@@ -124,7 +121,8 @@ export default function Home() {
                       text={draftText}
                       onText={setDraftText}
                       onUnderstood={(transcript, understood) => {
-                        const created = newTask(transcript, understood);
+                        // Family usually speaks the user's own language. It can be changed before the reply is made.
+                        const created = { ...newTask(transcript, understood), language: text.language === "en-IN" ? "hi-IN" as const : text.language };
                         addTask(created);
                         setDraftText("");
                         setAdding(false);
@@ -134,12 +132,12 @@ export default function Home() {
                     />
                   </div>
                 ) : (
-                  <Button className="w-full" onClick={() => setAdding(true)}><PlusIcon />Add something yourself</Button>
+                  <Button className="w-full" onClick={() => setAdding(true)}><PlusIcon />{t("addYourself")}</Button>
                 )}
                 <ShareLink intro={!waiting} onMade={() => setNewLink(true)} />
               </div>
             )}
-            <TaskList title="Finished" tasks={tasks.filter((one) => taskState(one) === "closed")} />
+            <TaskList title={t("finished")} tasks={tasks.filter((one) => taskState(one) === "closed")} />
           </>
         )}
         {task && checkingId === task.id && (
@@ -172,6 +170,7 @@ export default function Home() {
 }
 
 function TaskList({ title, tasks }: { title: string; tasks: SavedTask[] }) {
+  const { t, byTime } = useText();
   if (tasks.length === 0) return null;
   return (
     <section className="flex flex-col gap-3">
@@ -190,13 +189,13 @@ function TaskList({ title, tasks }: { title: string; tasks: SavedTask[] }) {
                   {shownTopic(task)}
                 </span>
                 {task.promisedAt && !task.closedAt && (
-                  <span className="flex gap-2 text-soft [&>svg]:mt-0.5"><ClockIcon />By {shortDayAndTime(task.promisedAt)}</span>
+                  <span className="flex gap-2 text-soft [&>svg]:mt-0.5"><ClockIcon />{byTime(task.promisedAt, true)}</span>
                 )}
                 {task.closedAt ? (
-                  <span className="flex gap-2 text-good [&>svg]:mt-0.5"><TickIcon />{statusOf(task)}</span>
+                  <span className="flex gap-2 text-good [&>svg]:mt-0.5"><TickIcon />{t(statusOf(task))}</span>
                 ) : (
                   <span className={`rounded-box px-2.5 py-0.5 ${mustCheckFirst(task) ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent"}`}>
-                    {statusOf(task)}
+                    {t(statusOf(task))}
                   </span>
                 )}
               </span>

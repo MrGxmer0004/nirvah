@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { APP_NAME } from "@/lib/config";
 import { StoreError } from "@/lib/store";
-import { Card, Grey, Problem } from "./ui";
+import { KnownProblem } from "./KnownProblem";
+import { Card, Grey } from "./ui";
 
 /** The frame around the pages that people without the app see. */
 export function AskerPage({ loading, children }: { loading: React.ReactNode; children: React.ReactNode }) {
@@ -60,6 +61,6 @@ export async function orProblem<T>(work: Promise<T>): Promise<{ value: T } | { p
   } catch (error) {
     if (!(error instanceof StoreError)) console.error("Page failed.", error instanceof Error ? error.name : "unknown");
     const message = error instanceof StoreError ? error.message : "Something went wrong on our side. Try again.";
-    return { problem: <Problem>{message}</Problem> };
+    return { problem: <KnownProblem sentence={message} /> };
   }
 }

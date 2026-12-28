@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { tryHelpLink } from "@/lib/helpClient";
+import { useText } from "@/lib/language";
 import { findMyName, saveMyName, useNeedsName } from "@/lib/myName";
 import { textToSend, type SavedStep, type StepAction } from "@/lib/tasks";
 import { MessageLink } from "./MessageLink";
@@ -17,6 +18,7 @@ export function MessageCard({ step, tells = false, linked = false, onAction }: {
   linked?: boolean;
   onAction: (action: StepAction) => void;
 }) {
+  const { t } = useText();
   const [editing, setEditing] = useState(false);
   // True after Send or Copy, while we wait to hear whether the user really sent it.
   const [asking, setAsking] = useState(false);
@@ -68,15 +70,15 @@ export function MessageCard({ step, tells = false, linked = false, onAction }: {
   }
 
   const note = step.help?.note && (
-    <blockquote aria-label={`${step.to} wrote`} className={`${quoteStyle} whitespace-pre-wrap`}>{step.help.note}</blockquote>
+    <blockquote aria-label={t("whatTheyWrote", { name: step.to })} className={`${quoteStyle} whitespace-pre-wrap`}>{step.help.note}</blockquote>
   );
 
   return (
-    <Card aria-label={`Message to ${step.to}`} className="flex flex-col gap-4">
+    <Card aria-label={t("messageTo", { name: step.to })} className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <Tile><MessageIcon /></Tile>
         <div className="min-w-0">
-          <h2 className="font-serif text-[1.75rem] leading-tight break-words">To {step.to}</h2>
+          <h2 className="font-serif text-[1.75rem] leading-tight break-words">{t("toName", { name: step.to })}</h2>
           {step.phone && <p className="text-soft">{step.phone}</p>}
         </div>
       </div>
@@ -84,41 +86,41 @@ export function MessageCard({ step, tells = false, linked = false, onAction }: {
 
       {step.state === "draft" && (
         <div className="grid grid-cols-2 gap-3">
-          <Button onClick={() => setEditing(true)}>Edit</Button>
-          <Button look="main" className="px-3!" onClick={() => onAction({ type: "approve" })}><TickIcon />Approve</Button>
+          <Button onClick={() => setEditing(true)}>{t("edit")}</Button>
+          <Button look="main" className="px-3!" onClick={() => onAction({ type: "approve" })}><TickIcon />{t("approve")}</Button>
         </div>
       )}
 
       {step.state === "approved" && !asking && (
         <>
-          <p className="text-good">Approved. It goes out only when you press send.</p>
+          <p className="text-good">{t("approved")}</p>
           {linked && (
             <p className="text-soft">
-              {step.to} gets a link to answer with one tap. For that, this message and your first name are kept on our server for 30 days.
+              {t("linkNote", { name: step.to })}
             </p>
           )}
           {needsName && (
             <label className="flex flex-col gap-1">
-              <span>Your first name, for the link</span>
+              <span>{t("nameForLink")}</span>
               <input className={fieldStyle} autoComplete="given-name" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} />
-              <span className="text-soft">Leave it empty to send without a link.</span>
+              <span className="text-soft">{t("noLink")}</span>
             </label>
           )}
           {linking ? (
-            <Button look="main" disabled><Spinner />Adding the link…</Button>
+            <Button look="main" disabled><Spinner />{t("addingLink")}</Button>
           ) : (
             <MessageLink
               className={buttonStyles.main}
               phone={step.phone}
               text={textToSend(step)}
-              label="Send"
+              label={t("send")}
               prepare={linked && !step.help ? withLink : undefined}
               onClick={() => setAsking(true)}
             />
           )}
           <div className="grid grid-cols-2 gap-3">
-            <Button disabled={linking} onClick={() => setEditing(true)}>Edit</Button>
-            <Button disabled={linking} onClick={copy}><CopyIcon />Copy</Button>
+            <Button disabled={linking} onClick={() => setEditing(true)}>{t("edit")}</Button>
+            <Button disabled={linking} onClick={copy}><CopyIcon />{t("copy")}</Button>
           </div>
         </>
       )}
@@ -135,30 +137,30 @@ export function MessageCard({ step, tells = false, linked = false, onAction }: {
       )}
 
       {step.state === "sent" && tells && (
-        <p className="flex gap-2 rounded-box bg-good-soft px-4 py-3 text-good [&>svg]:mt-0.5"><TickIcon />Sent to {step.to}.</p>
+        <p className="flex gap-2 rounded-box bg-good-soft px-4 py-3 text-good [&>svg]:mt-0.5"><TickIcon />{t("sentTo", { name: step.to })}</p>
       )}
 
       {step.state === "sent" && !tells && (
         <>
-          <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">Asked {step.to}. Not confirmed yet.</p>
-          {step.help && <p className="text-soft">When {step.to} answers through the link, you&apos;ll see it here.</p>}
+          <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">{t("askedName", { name: step.to })}</p>
+          {step.help && <p className="text-soft">{t("whenAnswers", { name: step.to })}</p>}
           <div className="grid grid-cols-2 gap-3">
-            <Button onClick={() => onAction({ type: "cannot" })}>They can&apos;t</Button>
-            <Button look="main" onClick={() => onAction({ type: "said_yes" })}>They said yes</Button>
+            <Button onClick={() => onAction({ type: "cannot" })}>{t("theyCannot")}</Button>
+            <Button look="main" onClick={() => onAction({ type: "said_yes" })}>{t("theySaidYes")}</Button>
           </div>
         </>
       )}
 
       {step.state === "confirmed" && (
-        <p className="flex gap-2 rounded-box bg-good-soft px-4 py-3 text-good [&>svg]:mt-0.5"><TickIcon />{step.to} said yes.</p>
+        <p className="flex gap-2 rounded-box bg-good-soft px-4 py-3 text-good [&>svg]:mt-0.5"><TickIcon />{t("saidYes", { name: step.to })}</p>
       )}
       {step.state === "confirmed" && note}
 
       {step.state === "declined" && (
         <>
-          <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">{step.to} can&apos;t do it.</p>
+          <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">{t("cannotDoIt", { name: step.to })}</p>
           {note}
-          <Button look="main" onClick={() => setEditing(true)}>Ask someone else</Button>
+          <Button look="main" onClick={() => setEditing(true)}>{t("askSomeoneElse")}</Button>
         </>
       )}
     </Card>
@@ -176,6 +178,7 @@ export function EditMessage({
   onSave: (to: string, phone: string, text: string) => void;
   onCancel: () => void;
 }) {
+  const { t } = useText();
   const declined = step.state === "declined";
   const [to, setTo] = useState(declined ? "" : step.to);
   const [phone, setPhone] = useState(declined ? "" : step.phone);
@@ -191,13 +194,13 @@ export function EditMessage({
           if (ready) onSave(to.trim(), phone.trim(), text.trim());
         }}
       >
-        <h2 className="font-serif text-[1.75rem] leading-tight">{title ?? (declined ? "Ask someone else" : "Edit the message")}</h2>
+        <h2 className="font-serif text-[1.75rem] leading-tight">{title ?? t(declined ? "askSomeoneElse" : "editMessage")}</h2>
         <label className="flex flex-col gap-1">
-          <span className="text-soft">To</span>
+          <span className="text-soft">{t("toWhom")}</span>
           <input className={fieldStyle} value={to} onChange={(event) => setTo(event.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-soft">Phone number, if you have it</span>
+          <span className="text-soft">{t("phoneIfAny")}</span>
           <input
             className={fieldStyle}
             type="tel"
@@ -207,7 +210,7 @@ export function EditMessage({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-soft">Message</span>
+          <span className="text-soft">{t("message")}</span>
           <textarea
             className={`${fieldStyle} min-h-36 resize-none`}
             value={text}
@@ -215,8 +218,8 @@ export function EditMessage({
           />
         </label>
         <div className="grid grid-cols-2 gap-3">
-          <Button onClick={onCancel}>Cancel</Button>
-          <Button type="submit" look="main" disabled={!ready}>Save</Button>
+          <Button onClick={onCancel}>{t("cancel")}</Button>
+          <Button type="submit" look="main" disabled={!ready}>{t("save")}</Button>
         </div>
       </form>
     </Card>

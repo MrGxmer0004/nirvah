@@ -2,10 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { post, problemText } from "@/lib/api";
+import { post } from "@/lib/api";
 import { forgetSent, useAskCodeOf } from "@/lib/askerMemory";
 import { askerText, type AskerText } from "@/lib/askerText";
+import type { AskLanguage } from "@/lib/asks";
 import { dayAndTime } from "@/lib/indiaTime";
+import { useText } from "@/lib/language";
 import type { StatusView } from "@/lib/store";
 import { CalendarIcon, ClockIcon, MinusIcon, PauseIcon, PlayIcon, Spinner } from "./icons";
 import { Accented, BigTick, Button, Card, Problem, RoundIcon, Screen, buttonStyles, quoteStyle, titleStyle } from "./ui";
@@ -65,13 +67,14 @@ export function StatusCard({ statusCode, view }: { statusCode: string; view: Sta
             {replyText}
           </p>
         )}
-        {replyFirst && <PlayReply statusCode={statusCode} words={words} />}
+        {replyFirst && <PlayReply statusCode={statusCode} words={words} language={language} />}
       </Card>
     </Screen>
   );
 }
 
-function PlayReply({ statusCode, words }: { statusCode: string; words: AskerText }) {
+function PlayReply({ statusCode, words, language }: { statusCode: string; words: AskerText; language: AskLanguage }) {
+  const { problem: problemText } = useText(language);
   const audio = useRef<HTMLAudioElement>(null);
   const [ready, setReady] = useState(false);
   const [working, setWorking] = useState(false);

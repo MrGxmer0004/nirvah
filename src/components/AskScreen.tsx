@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { post, problemText } from "@/lib/api";
+import { post } from "@/lib/api";
 import { NO_ANSWERS, whatIsMissing, withAnswers, type Answers, type Missing } from "@/lib/clarify";
 import { fromIndia, inDays } from "@/lib/indiaTime";
+import { useText } from "@/lib/language";
 import { addWords } from "@/lib/recording";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import type { Understood } from "@/lib/types";
@@ -11,12 +12,13 @@ import { OwnIdea, WhatToDo, WhoAsked } from "./Questions";
 import type { Suggestion } from "./SuggestedTime";
 import { TapToSpeak } from "./TapToSpeak";
 import { ArrowRightIcon, CameraIcon, Spinner } from "./icons";
-import { Button, Problem, fieldStyle, titleStyle } from "./ui";
+import { Accented, Button, Problem, fieldStyle, titleStyle } from "./ui";
 
 const MAX_LENGTH = 1000;
 const MAX_NAME = 40;
 const MAX_PHOTO_LENGTH = 900; // leaves room for who asked
 
+// In English only: the start of a sentence works in English word order.
 const STARTERS = ["Mummy asked me to ", "My friend needs "];
 
 /** The one thing that is asked for now, with everything known so far. */
@@ -38,6 +40,7 @@ export function AskScreen({
   onText: (change: (current: string) => string) => void;
   onUnderstood: (transcript: string, understood: Understood) => void;
 }) {
+  const { t, language, known, problem: problemText } = useText();
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState("");
   const [inputProblem, setInputProblem] = useState(""); // from the microphone or the photo
@@ -52,7 +55,7 @@ export function AskScreen({
   const [asking, setAsking] = useState<Asking | null>(null);
 
   // A starter never replaces the user's own words.
-  const canStart = !fromPhoto && !asking && (text.trim() === "" || STARTERS.includes(text));
+  const canStart = language === "en-IN" && !fromPhoto && !asking && (text.trim() === "" || STARTERS.includes(text));
 
   /** Fills the box, with the cursor where the user goes on. */
   function start(starter: string) {
@@ -125,7 +128,7 @@ export function AskScreen({
       setFromPhoto({ cut: all.length > MAX_PHOTO_LENGTH });
     } catch (error) {
       // These say what to do next, so they need no "Try again" in front.
-      setInputProblem((error instanceof Error && error.message) || problemText(error));
+      setInputProblem((error instanceof Error && known(error.message)) || problemText(error));
     } finally {
       setReading(false);
     }
@@ -144,15 +147,15 @@ export function AskScreen({
         <div className="flex flex-col gap-2">
           <Heading ref={heading} tabIndex={-1} className={`scroll-mt-6 outline-none! ${big ? titleStyle : "font-serif text-[1.75rem] leading-tight"}`}>
             <label htmlFor="recap">
-              Did someone <em className="whitespace-nowrap text-accent">ask you</em> for something?
+              <Accented text={t("askedTitle")} accent={t("askedAccent")} />
             </label>
           </Heading>
-          <p className="text-soft">Tell Nirvah once. It helps you get it done and reply to them.</p>
+          <p className="text-soft">{t("askedHint")}</p>
         </div>
         <textarea
           id="recap"
           className={`${fieldStyle} resize-none ${fromPhoto ? "field-sizing-content max-h-96 min-h-56" : "min-h-32"}`}
-          placeholder="Mummy asked me to collect her glasses from the shop by Saturday, 6 PM"
+          placeholder={t("askedExample")}
           aria-describedby={fromPhoto ? undefined : "recap-how"}
           value={text}
           maxLength={fromPhoto ? MAX_PHOTO_LENGTH : MAX_LENGTH}
@@ -163,7 +166,7 @@ export function AskScreen({
             setAsking(null);
           }}
         />
-        {!fromPhoto && <p id="recap-how" className="-mt-2 text-soft">Who asked, what they need, by when</p>}
+        {!fromPhoto && <p id="recap-how" className="-mt-2 text-soft">{t("askedHow")}</p>}
         {canStart && (
           <div className="flex flex-wrap gap-3">
             {STARTERS.map((starter) => <Button key={starter} className="grow px-3!" disabled={busy} onClick={() => start(starter)}>{starter.trim()}…</Button>)}
@@ -171,13 +174,14 @@ export function AskScreen({
         )}
         {fromPhoto && (
           <p role="status" className="text-soft">
-            {fromPhoto.cut ? "The photo had more words than fit here. Keep only what they asked for." : "This is what the photo says. Fix anything that is wrong."}
+            {t(fromPhoto.cut ? "photoCut" : "photoCheck")}
           </p>
         )}
         {/* While a question is open, only the user's words stay above it. */}
         {!asking && (
           <>
             <TapToSpeak
+              language={language}
               disabled={busy}
               onBusy={setSpeaking}
               onProblem={setInputProblem}
@@ -197,24 +201,24 @@ export function AskScreen({
               }}
             />
             <Button className="w-full" disabled={busy || speaking} aria-live="polite" onClick={() => photo.current?.click()}>
-              {reading ? <><Spinner />Reading your photo…</> : <><CameraIcon />{fromPhoto ? "Add another photo" : "Add a photo"}</>}
+              {reading ? <><Spinner />{t("readingPhoto")}</> : <><CameraIcon />{t(fromPhoto ? "addAnotherPhoto" : "addPhoto")}</>}
             </Button>
-            {reading && <p className="text-center text-soft">This can take half a minute.</p>}
+            {reading && <p className="text-center text-soft">{t("halfMinute")}</p>}
             <p className="text-soft">
-              Sarvam may keep photos for 45 days. Don&apos;t add IDs, bank papers or prescriptions.
+              {t("photoNote")}
             </p>
             {inputProblem && (
               <div className="flex flex-col gap-3">
                 <Problem>{inputProblem}</Problem>
-                <Button onClick={() => document.getElementById("recap")?.focus()}>Type it instead</Button>
+                <Button onClick={() => document.getElementById("recap")?.focus()}>{t("typeInstead")}</Button>
               </div>
             )}
             {fromPhoto && (
               <label className="fade-in flex flex-col gap-2">
-                <span className="font-serif text-[1.75rem] leading-tight">Who asked you?</span>
+                <span className="font-serif text-[1.75rem] leading-tight">{t("whoAskedYou")}</span>
                 <input
                   className={fieldStyle}
-                  placeholder="Mummy, Rohan, Class teacher"
+                  placeholder={t("whoExample")}
                   value={askedBy}
                   maxLength={MAX_NAME}
                   disabled={busy}
@@ -224,7 +228,7 @@ export function AskScreen({
             )}
             {problem && <Problem>{problem}</Problem>}
             <Button type="submit" look="main" disabled={busy || speaking || !ready}>
-              {working ? <><Spinner />Working it out…</> : <>Continue<ArrowRightIcon /></>}
+              {working ? <><Spinner />{t("workingOut")}</> : <>{t("goOn")}<ArrowRightIcon /></>}
             </Button>
           </>
         )}
@@ -237,8 +241,8 @@ export function AskScreen({
       {asking?.own && <OwnIdea summary={asking.understood.summary || text.trim()} suggestion={asking.own} onAsked={() => setAsking({ ...asking, missing: "asker", own: undefined })} />}
       {asking?.missing === "nothing" && (
         <>
-          <p role="status" className="rounded-box bg-good-soft px-4 py-3 text-good">Nothing to do. Enjoy your evening.</p>
-          <Button onClick={() => setAsking({ ...asking, missing: "asker" })}>Someone did ask me</Button>
+          <p role="status" className="rounded-box bg-good-soft px-4 py-3 text-good">{t("nothingToDo")}</p>
+          <Button onClick={() => setAsking({ ...asking, missing: "asker" })}>{t("someoneAsked")}</Button>
         </>
       )}
     </div>

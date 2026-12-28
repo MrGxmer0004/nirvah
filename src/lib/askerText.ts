@@ -610,12 +610,12 @@ export const MONTHS: Record<AskLanguage, string> = {
 };
 
 /** Puts the values in, once each, so a name such as "{day}" can't pull in another value. */
-function fill(line: string, values: Record<string, string>): string {
-  return line.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
+export function fill(line: string, values: Record<string, string | number>): string {
+  return line.replace(/\{(\w+)\}/g, (whole, key: string) => String(values[key] ?? whole));
 }
 
 /** Turns the app's English "Sunday 3 January, 6 PM" into the day and the time for this language. */
-function dayAndTimeIn(language: AskLanguage, english: string): { day: string; time: string } | null {
+export function dayAndTimeIn(language: AskLanguage, english: string): { day: string; time: string } | null {
   const [, weekday, date, month, time] = english.match(/^(\p{L}+) (\d+) (\p{L}+), (.+)$/u) ?? [];
   const day = DAYS["en-IN"].split(" ").indexOf(weekday);
   const monthAt = MONTHS["en-IN"].split(" ").indexOf(month);

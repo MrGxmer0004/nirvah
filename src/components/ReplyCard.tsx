@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useText } from "@/lib/language";
 import { NameFix } from "./NameFix";
 import { PauseIcon, PlayIcon } from "./icons";
 import { Button, Card, quoteStyle } from "./ui";
@@ -15,6 +16,7 @@ export function ReplyCard({ name, text, audioBase64, people, working, onNameSave
   working: boolean;
   onNameSaved: () => void;
 }) {
+  const { t } = useText();
   const [fixing, setFixing] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -28,7 +30,7 @@ export function ReplyCard({ name, text, audioBase64, people, working, onNameSave
   }
 
   return (
-    <Card aria-label={`Reply for ${name}`} className="flex flex-col gap-5">
+    <Card aria-label={t("replyFor", { name })} className="flex flex-col gap-5">
       <p className={quoteStyle} lang={/\p{Script=Devanagari}/u.test(text) ? "hi" : undefined}>
         {text}
       </p>
@@ -45,14 +47,14 @@ export function ReplyCard({ name, text, audioBase64, people, working, onNameSave
           <div className="grid grid-cols-2 gap-3">
             <Button className="px-3!" onClick={toggle}>
               {playing ? <PauseIcon /> : <PlayIcon />}
-              {playing ? "Pause" : "Listen first"}
+              {t(playing ? "pause" : "listenFirst")}
             </Button>
-            <Button className="px-3!" aria-expanded={fixing} disabled={working} onClick={() => setFixing(!fixing)}>Name sounds wrong?</Button>
+            <Button className="px-3!" aria-expanded={fixing} disabled={working} onClick={() => setFixing(!fixing)}>{t("nameWrong")}</Button>
           </div>
           {fixing && <NameFix people={people} working={working} onSaved={onNameSaved} onCancel={() => setFixing(false)} />}
         </>
       ) : (
-        <p role="status" className="rounded-box bg-accent-soft px-4 py-3">Read this out to {name}</p>
+        <p role="status" className="rounded-box bg-accent-soft px-4 py-3">{t("readOut", { name })}</p>
       )}
     </Card>
   );

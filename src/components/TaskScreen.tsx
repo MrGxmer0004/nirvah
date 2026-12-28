@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { problemText } from "@/lib/api";
-import { dayAndTime } from "@/lib/indiaTime";
+import { useText } from "@/lib/language";
 import { fullText, shownTopic } from "@/lib/shownTask";
 import { updateAskOf } from "@/lib/useAsks";
 import { changeTask, openTask } from "@/lib/taskStore";
@@ -18,13 +17,14 @@ import { TimePicker } from "./TimePicker";
 import { BigTick, Button, Card, Problem, Screen, quoteStyle, titleStyle } from "./ui";
 
 const TITLES = {
-  needs_approval: "Check each message",
-  waiting: "Waiting for an answer",
-  stuck: "Someone can't do it",
-  arranged: "Everyone said yes",
-};
+  needs_approval: "titleCheck",
+  waiting: "titleWaiting",
+  stuck: "titleStuck",
+  arranged: "titleArranged",
+} as const;
 
 export function TaskScreen({ task }: { task: SavedTask }) {
+  const { t, byTime, problem: problemText } = useText();
   const [adding, setAdding] = useState(false);
   // The moment "Change the time" was pressed, while the picker is open.
   const [pickingSince, setPickingSince] = useState<number | null>(null);
@@ -73,10 +73,10 @@ export function TaskScreen({ task }: { task: SavedTask }) {
 
   if (state === "closed") {
     return (
-      <Screen buttons={<Button look="main" onClick={() => openTask("")}><ArrowLeftIcon />All tasks</Button>}>
+      <Screen buttons={<Button look="main" onClick={() => openTask("")}><ArrowLeftIcon />{t("allTasks")}</Button>}>
         <Card className="flex flex-col gap-3 text-center">
           <BigTick />
-          <h1 className={titleStyle}>{task.tellMe === false ? "Done." : `Done. ${name} knows.`}</h1>
+          <h1 className={titleStyle}>{task.tellMe === false ? t("done") : t("doneKnows", { name })}</h1>
           <p className="break-words text-soft">{topicOf(task)}</p>
         </Card>
       </Screen>
@@ -108,26 +108,26 @@ export function TaskScreen({ task }: { task: SavedTask }) {
   return (
     <div className="fade-in flex flex-1 flex-col gap-4">
       <div>
-        <h1 className={titleStyle}>{state === "arranged" && task.understood.tell ? "Message sent" : task.steps.length ? TITLES[state] : "Only you can do this one"}</h1>
+        <h1 className={titleStyle}>{t(state === "arranged" && task.understood.tell ? "messageSent" : task.steps.length ? TITLES[state] : "onlyYou")}</h1>
         <p className="mt-1 break-words text-soft">
-          For {name}{shownTopic(task) && `: ${shownTopic(task)}`}
+          {t("forName", { name })}{shownTopic(task) && `: ${shownTopic(task)}`}
         </p>
-        {task.promisedAt && <p className="mt-1 flex gap-2 font-medium [&>svg]:mt-0.5"><ClockIcon />By {dayAndTime(task.promisedAt)}</p>}
+        {task.promisedAt && <p className="mt-1 flex gap-2 font-medium [&>svg]:mt-0.5"><ClockIcon />{byTime(task.promisedAt)}</p>}
       </div>
       {task.understood.sensitive && (
-        <Card aria-label={`What ${name} wrote`}>
+        <Card aria-label={t("whatTheyWrote", { name })}>
           <p className={`${quoteStyle} whitespace-pre-wrap`}>{task.transcript.trim()}</p>
         </Card>
       )}
       {words && (
         <Card>
-          <h2 className="text-soft">Full text</h2>
+          <h2 className="text-soft">{t("fullText")}</h2>
           <p className="break-words whitespace-pre-wrap">{words}</p>
         </Card>
       )}
       {task.promisedAt && pickingSince === null && (
         <div className="grid grid-cols-2 gap-3">
-          <Button className="px-3!" onClick={() => setPickingSince(Date.now())}>Change time</Button>
+          <Button className="px-3!" onClick={() => setPickingSince(Date.now())}>{t("changeTime")}</Button>
           {/* A calendar entry rings too, and a sensitive ask never gets a reminder. */}
           {!task.understood.sensitive && <CalendarButton key={task.promisedAt} name={name} summary={topicOf(task)} promisedAt={task.promisedAt} />}
         </div>
@@ -135,7 +135,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
       {pickingSince !== null && (
         <Card>
           <TimePicker
-            label={task.askId ? `New time. ${name} will see it.` : "New time"}
+            label={task.askId ? t("newTimeSeen", { name }) : t("newTime")}
             start={task.promisedAt ?? null}
             now={pickingSince}
             working={working}
@@ -158,21 +158,21 @@ export function TaskScreen({ task }: { task: SavedTask }) {
       {task.steps.length === 0 && !adding && (
         <>
           <Card>
-            <p>{task.tellMe === false ? `${name}'s page will say "Done".` : `When it's done, ${name} gets to hear about it.`}</p>
+            <p>{t(task.tellMe === false ? "pageSaysDone" : "hearsDone", { name })}</p>
           </Card>
           <div className="mt-auto flex flex-col gap-3">
-            <Button look="main" disabled={working} onClick={markDone}><TickIcon />I&apos;ve done it</Button>
-            <Button onClick={() => openTask("")}>Not yet</Button>
-            <Button look="quiet" onClick={() => setAdding(true)}>Write a message</Button>
+            <Button look="main" disabled={working} onClick={markDone}><TickIcon />{t("iveDoneIt")}</Button>
+            <Button onClick={() => openTask("")}>{t("notYet")}</Button>
+            <Button look="quiet" onClick={() => setAdding(true)}>{t("writeMessage")}</Button>
           </div>
         </>
       )}
       {task.askId && task.steps.length > 0 && (
-        <Button look={state === "arranged" ? "main" : "second"} disabled={working} onClick={markDone}><TickIcon />It&apos;s done</Button>
+        <Button look={state === "arranged" ? "main" : "second"} disabled={working} onClick={markDone}><TickIcon />{t("itsDone")}</Button>
       )}
       {adding && (
         <EditMessage
-          title="Write a message"
+          title={t("writeMessage")}
           step={{ to: "", phone: "", text: "", state: "draft" }}
           onSave={addMessage}
           onCancel={() => setAdding(false)}

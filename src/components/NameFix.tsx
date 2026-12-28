@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useText } from "@/lib/language";
 import { saveName, savedNames } from "@/lib/names";
-import { ENGLISH, TapToSpeak } from "./TapToSpeak";
+import { TapToSpeak } from "./TapToSpeak";
 import { Spinner } from "./icons";
 import { Button, Choices, Problem, fieldStyle } from "./ui";
 
@@ -15,6 +16,7 @@ export function NameFix({ people, working, onSaved, onCancel }: {
   onSaved: () => void;
   onCancel: () => void;
 }) {
+  const { t, language } = useText();
   const [person, setPerson] = useState(people[0]);
   const [spoken, setSpoken] = useState(() => savedNames(people)[people[0]] ?? "");
   const [problem, setProblem] = useState("");
@@ -26,14 +28,14 @@ export function NameFix({ people, working, onSaved, onCancel }: {
       onSubmit={(event) => {
         event.preventDefault();
         if (speaking) return;
-        if (!HINDI_LETTERS.test(spoken) || !spoken.trim()) return setProblem("Write the name in Hindi letters, such as रिया.");
+        if (!HINDI_LETTERS.test(spoken) || !spoken.trim()) return setProblem(t("hindiLetters"));
         saveName(person, spoken);
         onSaved();
       }}
     >
       {people.length > 1 && (
         <Choices
-          legend="Which name?"
+          legend={t("whichName")}
           name="person"
           options={people.map((name) => [name, name])}
           value={person}
@@ -48,13 +50,14 @@ export function NameFix({ people, working, onSaved, onCancel }: {
       <TapToSpeak
         disabled={working}
         isName
-        words={{ ...ENGLISH, tapToSpeak: `Tap and say ${person}` }}
+        language={language}
+        prompt={t("tapAndSay", { name: person })}
         onBusy={setSpeaking}
         onProblem={setProblem}
         onText={setSpoken}
       />
       <label className="flex flex-col gap-1">
-        <span className="text-soft">The voice will say</span>
+        <span className="text-soft">{t("voiceWillSay")}</span>
         <input
           className={fieldStyle}
           lang="hi"
@@ -69,9 +72,9 @@ export function NameFix({ people, working, onSaved, onCancel }: {
       </label>
       {problem && <Problem>{problem}</Problem>}
       <Button type="submit" look="main" disabled={working || speaking || !spoken.trim()}>
-        {working ? <><Spinner />Making the voice again…</> : "Use this name"}
+        {working ? <><Spinner />{t("makingAgain")}</> : t("useName")}
       </Button>
-      <Button look="quiet" disabled={working} onClick={onCancel}>Cancel</Button>
+      <Button look="quiet" disabled={working} onClick={onCancel}>{t("cancel")}</Button>
     </form>
   );
 }

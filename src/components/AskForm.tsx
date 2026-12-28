@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { post, problemText } from "@/lib/api";
+import { post } from "@/lib/api";
 import { askerText } from "@/lib/askerText";
 import { forgetSent, rememberSent, useSent } from "@/lib/askerMemory";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { dayAndTime, endOfDay, endOfWeek, inDays, indiaDay } from "@/lib/indiaTime";
+import { pickLanguage, useLanguage, useText } from "@/lib/language";
 import { addWords } from "@/lib/recording";
 import type { Relation } from "@/lib/types";
 import { MessageLink } from "./MessageLink";
@@ -48,7 +49,8 @@ function choiceNow(when: When | null, day: string) {
 /** What the asker sees at /ask/[askCode]. */
 export function AskForm({ askCode, owner }: { askCode: string; owner: string }) {
   const sent = useSent(askCode);
-  const [language, setLanguage] = useState<AskLanguage>("en-IN");
+  const language = useLanguage();
+  const { problem: problemText } = useText();
   const [text, setText] = useState("");
   const [when, setWhen] = useState<When | null>(null);
   const [day, setDay] = useState("");
@@ -119,7 +121,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
           className={`${fieldStyle} min-h-12 w-auto! min-w-0`}
           value={language}
           onChange={(event) => {
-            setLanguage(event.target.value as AskLanguage);
+            pickLanguage(event.target.value as AskLanguage);
             setProblem(null);
           }}
         >
@@ -150,7 +152,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
         {at("ask") && <Problem id="ask-problem">{at("ask")}</Problem>}
         <TapToSpeak
           disabled={working}
-          words={words}
+          language={language}
           onBusy={setSpeaking}
           onProblem={(message) => setProblem(message ? { field: "mic", text: message } : null)}
           onText={(spoken) => {

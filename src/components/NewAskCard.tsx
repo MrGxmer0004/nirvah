@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { post, problemText } from "@/lib/api";
-import { dayAndTime, shortDayAndTime } from "@/lib/indiaTime";
+import { post } from "@/lib/api";
+import { useText } from "@/lib/language";
 import { readOwner } from "@/lib/ownerStore";
 import type { OwnerAsk } from "@/lib/store";
 import { addAskTask, changeTask, openTask } from "@/lib/taskStore";
@@ -14,14 +14,16 @@ import { ClockIcon, MessageIcon, Spinner, TickIcon } from "./icons";
 import { TimePicker } from "./TimePicker";
 import { Button, Card, Problem, Tile, quoteStyle } from "./ui";
 
-const RELATIONS = { parent: "Parent", family: "Family", friend: "Friend", other: "" };
+const RELATIONS = { parent: "parent", family: "family", friend: "friend", other: null } as const;
 
 /** An ask nobody has answered yet. It becomes a task only when the user says yes. */
 export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: number; onAnswered: (ask: OwnerAsk) => void }) {
+  const { t, byTime, yesByTime, problem: problemText } = useText();
   const [mode, setMode] = useState<"answer" | "time" | "cannot">("answer");
   const [working, setWorking] = useState("");
   const [problem, setProblem] = useState("");
   const { suggestedAt } = ask;
+  const relation = RELATIONS[ask.from.relation];
   const [passed, setPassed] = useState(suggestedAt !== null && new Date(suggestedAt).getTime() <= now);
 
   async function sayYes(newTime: string | null) {
@@ -30,7 +32,7 @@ export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: numbe
       setPassed(true);
       return;
     }
-    setWorking("Saying yes…");
+    setWorking(t("sayingYes"));
     setProblem("");
     let accepted: OwnerAsk;
     try {
@@ -41,7 +43,7 @@ export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: numbe
       return;
     }
     const task = addAskTask(accepted);
-    setWorking("Working out who can help…");
+    setWorking(t("workingWho"));
     try {
       const understood = await post<Understood>("/api/understand", { transcript: ask.text, from: ask.from }, readOwner()?.ownerKey);
       changeTask(task.id, (current) => addUnderstanding(current, understood));
@@ -54,7 +56,7 @@ export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: numbe
   }
 
   async function sayNo(replyText: string | null) {
-    setWorking("Telling them…");
+    setWorking(t("tellingThem"));
     setProblem("");
     try {
       onAnswered(await answerAsk(ask.id, { action: "decline", replyText }));
@@ -65,17 +67,17 @@ export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: numbe
   }
 
   return (
-    <Card aria-label={`Ask from ${ask.from.name}`} className="flex flex-col gap-4">
+    <Card aria-label={t("askFrom", { name: ask.from.name })} className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <Tile><MessageIcon /></Tile>
         <div className="min-w-0">
           <h3 className="text-xl leading-snug font-medium break-words">{ask.from.name}</h3>
-          {RELATIONS[ask.from.relation] && <p className="leading-snug text-soft">{RELATIONS[ask.from.relation]}</p>}
+          {relation && <p className="leading-snug text-soft">{t(relation)}</p>}
         </div>
       </div>
       <p className={`${quoteStyle} whitespace-pre-wrap`}>{ask.text.trim()}</p>
-      <p className="flex gap-2 text-soft [&>svg]:mt-0.5"><ClockIcon />{suggestedAt ? `By ${dayAndTime(suggestedAt)}` : "No hurry"}</p>
-      {passed && <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">That time has passed. Pick a new one.</p>}
+      <p className="flex gap-2 text-soft [&>svg]:mt-0.5"><ClockIcon />{suggestedAt ? byTime(suggestedAt) : t("noHurry")}</p>
+      {passed && <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">{t("timePassed")}</p>}
       {problem && <Problem>{problem}</Problem>}
 
       {working && mode === "answer" && <p role="status" className="flex items-center gap-2 font-medium"><Spinner />{working}</p>}
@@ -83,12 +85,12 @@ export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: numbe
       {!working && mode === "answer" && (
         <div className="flex flex-col gap-3">
           {suggestedAt && !passed && (
-            <Button look="main" className="px-3! max-[380px]:px-1! max-[380px]:[&>svg]:hidden" onClick={() => sayYes(null)}><TickIcon />Yes, by {shortDayAndTime(suggestedAt)}</Button>
+            <Button look="main" className="px-3! max-[380px]:px-1! max-[380px]:[&>svg]:hidden" onClick={() => sayYes(null)}><TickIcon />{yesByTime(suggestedAt)}</Button>
           )}
           <div className="grid grid-cols-[auto_1fr] gap-3">
-            <Button className="px-3!" onClick={() => setMode("cannot")}>I can&apos;t</Button>
+            <Button className="px-3!" onClick={() => setMode("cannot")}>{t("cannot")}</Button>
             <Button look={suggestedAt && !passed ? "second" : "main"} className="px-3!" onClick={() => setMode("time")}>
-              {suggestedAt && !passed ? "Change the time" : "Yes, pick a time"}
+              {t(suggestedAt && !passed ? "changeTime" : "yesPickTime")}
             </Button>
           </div>
         </div>
@@ -97,7 +99,7 @@ export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: numbe
       {mode === "time" && (
         <>
           <TimePicker
-            label="When will you do it?"
+            label={t("whenWillYou")}
             start={suggestedAt}
             now={now}
             working={working !== ""}

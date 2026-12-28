@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { fromIndia, inDays, toIndia } from "@/lib/indiaTime";
+import { useText } from "@/lib/language";
 import { Button, Problem, fieldStyle } from "./ui";
 
 /** Picks a day and time that is still to come. */
@@ -21,6 +22,7 @@ export function TimePicker({
   /** Without it there is nothing to go back to. */
   onCancel?: () => void;
 }) {
+  const { t } = useText();
   const [local, setLocal] = useState(
     start && new Date(start).getTime() > now ? toIndia(start) : `${inDays(1, now)}T18:00`,
   );
@@ -33,8 +35,8 @@ export function TimePicker({
       onSubmit={(event) => {
         event.preventDefault();
         const at = fromIndia(local);
-        if (!at) setProblem("Pick a day and a time.");
-        else if (new Date(at).getTime() <= Date.now()) setProblem("That time has passed. Pick a later one.");
+        if (!at) setProblem(t("pickDayAndTime"));
+        else if (new Date(at).getTime() <= Date.now()) setProblem(t("pickLater"));
         else onPick(at);
       }}
     >
@@ -54,8 +56,8 @@ export function TimePicker({
       </label>
       {problem && <Problem>{problem}</Problem>}
       <div className="grid auto-cols-fr grid-flow-col gap-3">
-        {onCancel && <Button onClick={onCancel} disabled={working}>Back</Button>}
-        <Button type="submit" look="main" disabled={working}>{working ? "Saving…" : "Save"}</Button>
+        {onCancel && <Button onClick={onCancel} disabled={working}>{t("back")}</Button>}
+        <Button type="submit" look="main" disabled={working}>{t(working ? "saving" : "save")}</Button>
       </div>
     </form>
   );

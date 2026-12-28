@@ -1,17 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { useText } from "@/lib/language";
 import { sendOneNow, setMood, stopReminders, turnOnReminders, type MoodChoice } from "@/lib/remind";
 import type { SavedTask } from "@/lib/tasks";
+import type { LineKey } from "@/lib/words/en";
 import { BellIcon, Spinner } from "./icons";
 import { Button, Card, Problem, fieldStyle } from "./ui";
 
-const MOODS: Record<MoodChoice, string> = {
-  surprise: "Surprise me", soft: "Soft", funny: "Funny", dramatic: "Dramatic", proud: "Proud",
+const MOODS: Record<MoodChoice, LineKey> = {
+  surprise: "moodSurprise", soft: "moodSoft", funny: "moodFunny", dramatic: "moodDramatic", proud: "moodProud",
 };
 
 /** Phone alerts for one task. Off until the user taps "Remind me". */
 export function RemindMe({ task }: { task: SavedTask }) {
+  const { t, known } = useText();
   const [working, setWorking] = useState<"on" | "now" | "stop" | null>(null);
   const [problem, setProblem] = useState("");
   const [sent, setSent] = useState("");
@@ -22,14 +25,14 @@ export function RemindMe({ task }: { task: SavedTask }) {
     setWorking(what);
     setProblem("");
     setSent("");
-    setProblem(await work());
+    setProblem(known(await work()));
     setWorking(null);
   }
 
   const now = async () => {
     const answer = await sendOneNow(task.id);
     if ("problem" in answer) return answer.problem;
-    setSent(`Sent. ${answer.left || "None"} left today.`);
+    setSent(answer.left ? t("sentLeft", { count: answer.left }) : t("sentNoneLeft"));
     return "";
   };
 
@@ -38,33 +41,33 @@ export function RemindMe({ task }: { task: SavedTask }) {
       {remind ? (
         <>
           <div>
-            <h2 className="flex gap-2 text-xl font-medium [&>svg]:mt-1"><BellIcon />Reminders are on</h2>
-            <p className="text-soft">Two evenings at most, until something changes. And once on the morning of the day you promised.</p>
+            <h2 className="flex gap-2 text-xl font-medium [&>svg]:mt-1"><BellIcon />{t("remindersOn")}</h2>
+            <p className="text-soft">{t("remindersWhen")}</p>
           </div>
           <label className="flex flex-col gap-1">
-            <span className="font-medium">Mood</span>
+            <span className="font-medium">{t("mood")}</span>
             <select
               className={`${fieldStyle} min-h-13`}
               value={remind.mood}
               disabled={working !== null}
               onChange={(event) => setMood(task.id, event.target.value as MoodChoice)}
             >
-              {Object.entries(MOODS).map(([mood, label]) => <option key={mood} value={mood}>{label}</option>)}
+              {Object.entries(MOODS).map(([mood, label]) => <option key={mood} value={mood}>{t(label)}</option>)}
             </select>
           </label>
           <Button disabled={working !== null} onClick={() => run("now", now)}>
-            {working === "now" ? <><Spinner />Sending…</> : "Send me one now"}
+            {working === "now" ? <><Spinner />{t("sending")}</> : t("sendMeOne")}
           </Button>
           {sent && <p role="status" className="text-center text-soft">{sent}</p>}
-          <Button look="quiet" disabled={working !== null} onClick={() => run("stop", () => stopReminders(task.id))}>Stop reminders</Button>
+          <Button look="quiet" disabled={working !== null} onClick={() => run("stop", () => stopReminders(task.id))}>{t("stopReminders")}</Button>
         </>
       ) : (
         <>
           <Button disabled={working !== null} onClick={() => run("on", () => turnOnReminders(task))}>
-            {working === "on" ? <><Spinner />Turning them on…</> : <><BellIcon />Remind me</>}
+            {working === "on" ? <><Spinner />{t("turningOn")}</> : <><BellIcon />{t("remindMe")}</>}
           </Button>
           <p className="text-soft">
-            Saves this phone&apos;s alert address, who asked, the task, its time and the mood on our server, until it&apos;s done or for 30 days.
+            {t("remindersPrivacy")}
           </p>
         </>
       )}

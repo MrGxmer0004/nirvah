@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { post, problemText } from "@/lib/api";
+import { post } from "@/lib/api";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
+import { useText } from "@/lib/language";
 import { savedNames } from "@/lib/names";
 import { confirmedFacts, replyForPage, type SavedTask } from "@/lib/tasks";
 import { Spinner, TickIcon } from "./icons";
@@ -29,6 +30,7 @@ export function TellScreen({
   telling: boolean;
   onTold: () => void;
 }) {
+  const { t, problem: problemText } = useText();
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState("");
   const asker = task.understood.askedBy;
@@ -68,17 +70,17 @@ export function TellScreen({
 
   return (
     <div className="fade-in flex flex-col gap-4">
-      <h1 className={titleStyle}>Tell {asker.name}</h1>
+      <h1 className={titleStyle}>{t("tellName", { name: asker.name })}</h1>
       {task.steps.filter(({ help }) => help?.answer === "yes").map(({ id, to, help }) => (
-        <Card key={id} aria-label={`Answer from ${to}`} className="flex flex-col gap-2">
-          <p className="flex gap-2 text-good [&>svg]:mt-0.5"><TickIcon />{to} said yes.</p>
+        <Card key={id} aria-label={t("saidYes", { name: to })} className="flex flex-col gap-2">
+          <p className="flex gap-2 text-good [&>svg]:mt-0.5"><TickIcon />{t("saidYes", { name: to })}</p>
           {help?.note && <blockquote className={`${quoteStyle} whitespace-pre-wrap`}>{help.note}</blockquote>}
         </Card>
       ))}
       {/* Someone who sent an ask has already chosen their language. */}
       {!task.askId && (
         <label className="flex flex-col gap-1">
-          <span className="text-soft">{asker.name} hears it in</span>
+          <span className="text-soft">{t("hearsItIn", { name: asker.name })}</span>
           <select
             className={`${fieldStyle} min-h-13`}
             value={task.language}
@@ -98,7 +100,7 @@ export function TellScreen({
       {reply ? (
         <>
           {!reply.translated && (
-            <p role="status" className="text-soft">This one stayed in English, because the translation did not pass our check.</p>
+            <p role="status" className="text-soft">{t("stayedEnglish")}</p>
           )}
           <ReplyCard
             key={reply.id}
@@ -109,14 +111,14 @@ export function TellScreen({
             working={working}
             onNameSaved={() => make(true)}
           />
-          {task.askId && onPage && onPage !== reply.text && <p className="text-soft">On {asker.name}&apos;s page: <span lang="hi">{onPage}</span></p>}
-          {reply.original !== reply.text && <p className="text-soft">In English: {reply.original}</p>}
+          {task.askId && onPage && onPage !== reply.text && <p className="text-soft">{t("onTheirPage", { name: asker.name })} <span lang="hi">{onPage}</span></p>}
+          {reply.original !== reply.text && <p className="text-soft">{t("inEnglish")} {reply.original}</p>}
         </>
       ) : (
         <>
           {task.replyText && <p className={quoteStyle}>{task.replyText}</p>}
           <Button look="main" onClick={() => make()} disabled={working}>
-            {working ? <><Spinner />Making the voice reply…</> : "Make the voice reply"}
+            {working ? <><Spinner />{t("makingReply")}</> : t("makeReply")}
           </Button>
         </>
       )}
@@ -127,7 +129,7 @@ export function TellScreen({
           text={replyText}
           audioBase64={reply?.audioBase64 ?? null}
           isMain={reply !== undefined}
-          toldLabel={reply && (telling ? "Saving…" : task.askId ? `Show it on ${asker.name}'s page` : "Told them")}
+          toldLabel={reply && (telling ? t("saving") : task.askId ? t("showOnPage", { name: asker.name }) : t("toldThem"))}
           working={telling}
           onSent={onTold}
         />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useText } from "@/lib/language";
 import { canShareFile, voiceNote } from "@/lib/voiceNote";
 import { MessageLink } from "./MessageLink";
 import { SentQuestion } from "./SentQuestion";
@@ -27,6 +28,7 @@ export function SendReply({
   working: boolean;
   onSent: () => void;
 }) {
+  const { t } = useText();
   const [asking, setAsking] = useState(false);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -71,16 +73,16 @@ export function SendReply({
 
   // No number is saved for the person who asked: the user picks them in the messages app, or in WhatsApp.
   const message = (look: string) => (
-    <MessageLink className={look} text={text} label="Send as a message" onClick={() => setAsking(true)} />
+    <MessageLink className={look} text={text} label={t("sendAsMessage")} onClick={() => setAsking(true)} />
   );
   return (
-    <div role="group" aria-label={`Send it to ${name}`} className="flex flex-col gap-3">
-      {failed && <Problem>This phone could not share the voice note. Send it as a message.</Problem>}
-      {voice && <Button look="main" onClick={() => share(voice)}><ShareIcon />Send voice note</Button>}
+    <div role="group" aria-label={t("sendItTo", { name })} className="flex flex-col gap-3">
+      {failed && <Problem>{t("voiceNoteFailed")}</Problem>}
+      {voice && <Button look="main" onClick={() => share(voice)}><ShareIcon />{t("sendVoiceNote")}</Button>}
       {isMain && !voice && message(buttonStyles.main)}
       <div className="flex flex-wrap gap-3">
         {(voice || !isMain) && message(`${buttonStyles.second} grow px-3!`)}
-        <Button className="grow px-3!" onClick={copy}><CopyIcon />Copy</Button>
+        <Button className="grow px-3!" onClick={copy}><CopyIcon />{t("copy")}</Button>
       </div>
       {toldLabel && <Button className="wrap-anywhere" disabled={working} onClick={onSent}>{toldLabel}</Button>}
     </div>

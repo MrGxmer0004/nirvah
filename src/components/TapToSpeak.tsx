@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { post, problemText } from "@/lib/api";
-import type { AskerText } from "@/lib/askerText";
+import { post } from "@/lib/api";
+import { askerText } from "@/lib/askerText";
+import type { AskLanguage } from "@/lib/asks";
+import { useText } from "@/lib/language";
 import { bestFormat } from "@/lib/recording";
 import { MicIcon, Spinner } from "./icons";
 import { Button } from "./ui";
@@ -14,36 +16,23 @@ const TAIL_MS = 300; // people tap while they are still saying the last word
 const PHASES = ["idle", "opening", "recording", "writing"] as const;
 type Phase = (typeof PHASES)[number];
 
-type SpeakWords = Pick<
-  AskerText,
-  "tapToSpeak" | "micOpening" | "micListening" | "micWriting" | "micOff" | "micTooShort" | "micHeardNothing"
->;
-
-/** The user's own screens are in English. The ask page passes the lines of the chosen language. */
-export const ENGLISH: SpeakWords = {
-  tapToSpeak: "Tap and speak",
-  micOpening: "Wait…",
-  micListening: "Listening… tap when done",
-  micWriting: "Writing it down…",
-  micOff: "The microphone is off or not allowed. You can type instead.",
-  micTooShort: "That was too short. Tap, speak, then tap again.",
-  micHeardNothing: "Nirvah didn't hear anything. Try again, or type it.",
-};
-
 /** One recording. The microphone is on for as long as it is the current one. */
 interface Take { stream?: MediaStream; recording?: MediaRecorder; startedAt: number; timer?: ReturnType<typeof setTimeout>; done: boolean }
 
 /** One tap starts, one tap stops. */
 export function TapToSpeak({
   disabled,
-  words = ENGLISH,
+  language,
+  prompt,
   isName = false,
   onBusy,
   onText,
   onProblem,
 }: {
   disabled: boolean;
-  words?: SpeakWords;
+  language: AskLanguage;
+  /** Instead of "Tap and speak". */
+  prompt?: string;
   /** Only a name is said, and it comes back in Devanagari. */
   isName?: boolean;
   /** True from the first tap until the words are there, so that nothing is sent without them. */
@@ -51,9 +40,11 @@ export function TapToSpeak({
   onText: (text: string) => void;
   onProblem: (problem: string) => void;
 }) {
+  const words = askerText(language);
+  const { problem: problemText } = useText(language);
   const [phase, setPhase] = useState<Phase>("idle");
   const labels: Record<Phase, string> = {
-    idle: words.tapToSpeak, opening: words.micOpening, recording: words.micListening, writing: words.micWriting,
+    idle: prompt ?? words.tapToSpeak, opening: words.micOpening, recording: words.micListening, writing: words.micWriting,
   };
   const [seconds, setSeconds] = useState(0);
   const current = useRef<Take | null>(null);
