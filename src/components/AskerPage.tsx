@@ -3,7 +3,7 @@ import { APP_NAME } from "@/lib/config";
 import { StoreError } from "@/lib/store";
 import { Card, Grey, Problem } from "./ui";
 
-/** The frame around the two pages that people without the app see. */
+/** The frame around the pages that people without the app see. */
 export function AskerPage({ loading, children }: { loading: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6">
@@ -37,6 +37,19 @@ export function StatusLoading() {
       <Grey className="h-11 w-4/5" />
       <Grey className="h-11 w-3/5" />
     </Card>
+  );
+}
+
+/** And for the helper's page. */
+export function HelperLoading() {
+  return (
+    <>
+      <Grey className="h-13 w-40" />
+      <Grey className="h-22 w-4/5" />
+      <Grey className="h-40 w-full" />
+      <Grey className="h-14 w-full" />
+      <Grey className="h-14 w-full" />
+    </>
   );
 }
 

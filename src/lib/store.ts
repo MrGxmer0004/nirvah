@@ -142,7 +142,7 @@ export function database(): Database {
 
 // ---- Codes and keys ----
 
-function randomCode(bytes: number): string {
+export function randomCode(bytes: number): string {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString("base64url");
 }
 

@@ -6,7 +6,8 @@ import { dayAndTime } from "@/lib/indiaTime";
 import { fullText, shownTopic } from "@/lib/shownTask";
 import { updateAskOf } from "@/lib/useAsks";
 import { changeTask, openTask } from "@/lib/taskStore";
-import { closeTask, markDoneByUser, mustCheckFirst, replyForPage, taskState, topicOf, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
+import { useHelpAnswers } from "@/lib/useHelpAnswers";
+import { canGetLink, closeTask, markDoneByUser, mustCheckFirst, replyForPage, taskState, topicOf, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
 import { CalendarButton } from "./CalendarButton";
 import { ArrowLeftIcon, ClockIcon, TickIcon } from "./icons";
 import { EditMessage, MessageCard } from "./MessageCard";
@@ -30,6 +31,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState("");
   const state = taskState(task);
+  useHelpAnswers(task);
   const name = task.understood.askedBy?.name ?? "";
   const words = fullText(task);
 
@@ -148,6 +150,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
           key={step.id}
           step={step}
           tells={task.understood.tell !== undefined}
+          linked={canGetLink(task)}
           onAction={(action) => changeTask(task.id, (current) => updateStep(current, step.id, action))}
         />
       ))}

@@ -1,22 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import type { SavedStep, StepAction } from "@/lib/tasks";
+import { tryHelpLink } from "@/lib/helpClient";
+import { findMyName, saveMyName, useNeedsName } from "@/lib/myName";
+import { textToSend, type SavedStep, type StepAction } from "@/lib/tasks";
 import { MessageLink } from "./MessageLink";
 import { SentQuestion } from "./SentQuestion";
-import { CopyIcon, MessageIcon, TickIcon } from "./icons";
-import { Button, Card, Tile, buttonStyles, fieldStyle } from "./ui";
+import { CopyIcon, MessageIcon, Spinner, TickIcon } from "./icons";
+import { Button, Card, Tile, buttonStyles, fieldStyle, quoteStyle } from "./ui";
 
-export function MessageCard({ step, tells = false, onAction }: {
+export function MessageCard({ step, tells = false, linked = false, onAction }: {
   step: SavedStep;
   /** The message only tells or reminds them, so no answer is needed. */
   tells?: boolean;
+  /** The message goes out with a link they can answer. */
+  linked?: boolean;
   onAction: (action: StepAction) => void;
 }) {
   const [editing, setEditing] = useState(false);
   // True after Send or Copy, while we wait to hear whether the user really sent it.
   const [asking, setAsking] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const [name, setName] = useState("");
+  const needsName = useNeedsName() && linked && !step.help;
 
   if (editing) {
     return (
@@ -32,15 +39,37 @@ export function MessageCard({ step, tells = false, onAction }: {
     );
   }
 
+  /** Makes the link after the tap, never before. Without one, the message goes out as it is. */
+  async function withLink(): Promise<string> {
+    if (step.help || !linked) return textToSend(step);
+    setLinking(true);
+    if (name.trim()) saveMyName(name);
+    const help = (await tryHelpLink(await findMyName(), step.text)) ?? undefined;
+    if (help) onAction({ type: "linked", help });
+    setLinking(false);
+    return textToSend({ ...step, help });
+  }
+
   async function copy() {
+    if (linking) return;
+    const text = withLink();
     try {
-      await navigator.clipboard.writeText(step.text);
+      try {
+        // Given as a promise, because Safari only lets a page copy straight after the tap.
+        await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((ready) => new Blob([ready], { type: "text/plain" })) })]);
+      } catch {
+        await navigator.clipboard.writeText(await text);
+      }
       setCopied(true);
       setAsking(true);
     } catch {
       setCopied(false);
     }
   }
+
+  const note = step.help?.note && (
+    <blockquote aria-label={`${step.to} wrote`} className={`${quoteStyle} whitespace-pre-wrap`}>{step.help.note}</blockquote>
+  );
 
   return (
     <Card aria-label={`Message to ${step.to}`} className="flex flex-col gap-4">
@@ -63,10 +92,33 @@ export function MessageCard({ step, tells = false, onAction }: {
       {step.state === "approved" && !asking && (
         <>
           <p className="text-good">Approved. It goes out only when you press send.</p>
-          <MessageLink className={buttonStyles.main} phone={step.phone} text={step.text} label="Send" onClick={() => setAsking(true)} />
+          {linked && (
+            <p className="text-soft">
+              {step.to} gets a link to answer with one tap. For that, this message and your first name are kept on our server for 30 days.
+            </p>
+          )}
+          {needsName && (
+            <label className="flex flex-col gap-1">
+              <span>Your first name, for the link</span>
+              <input className={fieldStyle} autoComplete="given-name" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} />
+              <span className="text-soft">Leave it empty to send without a link.</span>
+            </label>
+          )}
+          {linking ? (
+            <Button look="main" disabled><Spinner />Adding the link…</Button>
+          ) : (
+            <MessageLink
+              className={buttonStyles.main}
+              phone={step.phone}
+              text={textToSend(step)}
+              label="Send"
+              prepare={linked && !step.help ? withLink : undefined}
+              onClick={() => setAsking(true)}
+            />
+          )}
           <div className="grid grid-cols-2 gap-3">
-            <Button onClick={() => setEditing(true)}>Edit</Button>
-            <Button onClick={copy}><CopyIcon />Copy</Button>
+            <Button disabled={linking} onClick={() => setEditing(true)}>Edit</Button>
+            <Button disabled={linking} onClick={copy}><CopyIcon />Copy</Button>
           </div>
         </>
       )}
@@ -89,6 +141,7 @@ export function MessageCard({ step, tells = false, onAction }: {
       {step.state === "sent" && !tells && (
         <>
           <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">Asked {step.to}. Not confirmed yet.</p>
+          {step.help && <p className="text-soft">When {step.to} answers through the link, you&apos;ll see it here.</p>}
           <div className="grid grid-cols-2 gap-3">
             <Button onClick={() => onAction({ type: "cannot" })}>They can&apos;t</Button>
             <Button look="main" onClick={() => onAction({ type: "said_yes" })}>They said yes</Button>
@@ -99,10 +152,12 @@ export function MessageCard({ step, tells = false, onAction }: {
       {step.state === "confirmed" && (
         <p className="flex gap-2 rounded-box bg-good-soft px-4 py-3 text-good [&>svg]:mt-0.5"><TickIcon />{step.to} said yes.</p>
       )}
+      {step.state === "confirmed" && note}
 
       {step.state === "declined" && (
         <>
           <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">{step.to} can&apos;t do it.</p>
+          {note}
           <Button look="main" onClick={() => setEditing(true)}>Ask someone else</Button>
         </>
       )}
