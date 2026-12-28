@@ -45,7 +45,7 @@ assert.deepEqual(texts(needs), [AGREED]);
 assert.deepEqual([needs.call?.result?.needsUser, needs.call?.result?.note], [true, "They need the full address."]);
 
 // Above the limit, or without a clear price or time: the user decides.
-for (const change of [{ price: "₹1,500" }, { price: "₹300 to visit, ₹900 for parts" }, { price: "" }, { price: "will tell later" }, { agreedTime: "" }]) {
+for (const change of [{ price: "₹1,500" }, { price: "₹300 to visit, ₹900 for parts" }, { price: "200 visit charge only" }, { price: "visit 200, total 500 approx" }, { price: "" }, { price: "will tell later" }, { agreedTime: "" }]) {
   const after = addCallResult(calling(), ended({ ...YES, ...change }));
   assert.deepEqual([after.steps.length, after.call?.status], [0, "finished"], JSON.stringify(change));
 }

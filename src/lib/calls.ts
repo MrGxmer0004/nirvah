@@ -46,13 +46,23 @@ export function indianPhone(value: string): string | null {
 
 export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
-/** Every amount in "₹300 to visit, 1,200 for parts". */
-export const amountsIn = (price: string) => (price.replace(/(\d),(?=\d)/g, "$1").match(/\d+(\.\d+)?/g) ?? []).map(Number);
+const RUPEES = "(?:rs\\.?|inr|rupees?|rupaye|rupay|रुपये|रुपए|रुपया)";
+const TOTAL = "(?:in )?(?:total|kul|कुल)";
+const ONE_TOTAL = new RegExp(`^(?:${TOTAL}:? )?(?:₹|${RUPEES})? ?(\\d[\\d,]*)(?:/-)?(?: ?${RUPEES})?(?: ${TOTAL})?\\.?$`, "i");
 
-/** A clear yes: a time, a price, and nothing above the user's limit. Anything less is for the user to decide. */
+/**
+ * The full price, when the text is one amount and nothing else: "300", "₹300", "Rs 300 total".
+ * Null for "200 visit charge only", "total 500 approx" and any other word, because the final cost is not clear then.
+ */
+export function totalIn(price: string): number | null {
+  const [, amount] = price.trim().replace(/\s+/g, " ").match(ONE_TOTAL) ?? [];
+  return amount ? Number(amount.replaceAll(",", "")) || null : null;
+}
+
+/** A clear yes: a time, and one full price within the user's limit. Anything less is for the user to decide. */
 export function isAgreed(result: CallResult | null, maxPrice: number): boolean {
-  const amounts = amountsIn(result?.price ?? "");
-  return result?.outcome === "yes" && result.agreedTime !== "" && amounts.length > 0 && amounts.every((amount) => amount <= maxPrice);
+  const total = totalIn(result?.price ?? "");
+  return result?.outcome === "yes" && result.agreedTime !== "" && total !== null && total <= maxPrice;
 }
 
 const PRIVATE =

@@ -28,7 +28,7 @@ let now = 0;
 Date.now = () => now;
 /** A new day for each group of calls, because only 10 a day are allowed. */
 let day = 0;
-const at = (clock: string) => { now = Date.parse(`2027-01-${String((day += 1)).padStart(2, "0")}T${clock}:00+05:30`); };
+const at = (clock: string) => { now = Date.parse(`2027-01-01T${clock}:00+05:30`) + (day += 1) * 86_400_000; };
 
 /** The values named here are as expected. Others may be there too. */
 const has = (actual: object, expected: object, about?: string) => assert.deepEqual({ ...actual, ...expected }, actual, about);
@@ -133,6 +133,18 @@ async function main() {
     has(await ending(outputs), unclear, JSON.stringify(outputs));
   }
   at("11:00");
+  // Only one clear total is a yes. A visit charge, a guess or a range is not, even below the limit.
+  for (const price of ["300 total", "₹300", "Rs. 300", "rs 300/-", "300 rupees", "300 रुपये", "कुल 300 रुपये", "total 300", "३००"]) {
+    at("11:00"); // a new day, because of the 10 calls
+    has(await ending({ ...YES, price }), { outcome: "yes", price: "₹300", needsUser: false });
+  }
+  for (const price of [
+    "200 visit charge only", "visit 200, total 500 approx", "total 500 approx", "around 300", "300-400", "300 to 400", "300 se shuru",
+    "300 plus parts", "300 per hour", "300 + 100", "200 300", "300k", "0", "-300", "300.50", "300 total, parts extra", "not 300",
+  ]) {
+    at("11:00");
+    has(await ending({ ...YES, price }), { outcome: "unclear", price, needsUser: true });
+  }
   for (const outputs of [{ ...YES, price: "NA" }, { ...YES, agreed_time: "" }, { ...YES, price: "1,500" }, { ...YES, price: "₹300 to visit, 900 for parts" }, { ...YES, price: "१५००" }]) {
     has(await ending(outputs), unclear, JSON.stringify(outputs));
   }

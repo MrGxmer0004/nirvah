@@ -1,6 +1,6 @@
 // Starts a phone call with our Sarvam voice agent, and reads how it went. Server only.
 // The address and the key are not the ones callSarvam() uses.
-import { amountsIn, indianPhone, isAgreed, rupees, type CallRequest, type CallResult, type CallStatus, type CallView } from "./calls";
+import { indianPhone, isAgreed, rupees, totalIn, type CallRequest, type CallResult, type CallStatus, type CallView } from "./calls";
 import { APP_URL } from "./config";
 import { toIndia } from "./indiaTime";
 import { StoreError } from "./store";
@@ -128,9 +128,8 @@ function readOutputs(outputs: Record<string, unknown>, maxPrice: unknown): CallR
   const needsUser = yesOrNo(outputs[OUTPUTS.needsUser]);
   const agreedTime = words(outputs[OUTPUTS.agreedTime], 80);
   const price = words(outputs[OUTPUTS.price], 80);
-  const amounts = amountsIn(price);
-  const plain = /^₹?\s*[\d,]+$/.test(price) && amounts.length === 1;
-  const result = { agreedTime, price: plain ? rupees(amounts[0]) : price, note: words(outputs[OUTPUTS.note], 200) };
+  const total = totalIn(price);
+  const result = { agreedTime, price: total ? rupees(total) : price, note: words(outputs[OUTPUTS.note], 200) };
 
   if (needsUser !== null && said === "no") return { outcome: "no", ...result, needsUser };
   // The agent has its own limit. This one holds even if someone talks it out of that.
