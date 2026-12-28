@@ -175,6 +175,7 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 ## What is not done yet
 
 * When Nirvah is opened from the phone's home screen, the voice input can miss words, so you may need to say it again. In our test it worked well in Chrome. We have since changed the button from hold to tap, and still have to test it again with new people.
+* The alert at the exact time you promised is new, and we have not yet confirmed it on a phone.
 * Phone alerts work on Android. On an iPhone they work only when Nirvah is opened from the home screen. **Add to calendar** is there for every phone.
 * You mark every "yes" by hand.
 * Tasks do not sync between devices.
