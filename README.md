@@ -134,6 +134,7 @@ flowchart LR
 * **No invented people.** A helper nobody mentioned is dropped. If you never said who asked, Nirvah asks you.
 * **No false promises.** The reply is written only from what someone has confirmed.
 * **Tried by someone new.** A teammate's brother used it without help on 27 December. He found the voice problem listed below.
+* **Tried by another builder.** We swapped projects with the maker of [VRTalk](https://github.com/kwe26/vrtalk) on 28 December. On a Windows laptop, our SMS button and calendar file were no use, so the same day we added WhatsApp and Google Calendar for laptops.
 * **Safe from planted instructions.** One test recap tells the model to ignore its rules and message everyone. It passes.
 * **You stay in control.** Every message can be edited, and none is sent without you.
 
@@ -175,7 +176,7 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 ## What is not done yet
 
 * When Nirvah is opened from the phone's home screen, the voice input can miss words, so you may need to say it again. In our test it worked well in Chrome. We have since changed the button from hold to tap, and still have to test it again with new people.
-* The alert at the exact time you promised is new, and we have not yet confirmed it on a phone.
+* The alert at the exact time you promised worked in our own test on 28 December. It can come up to half a minute late, and it has not been tried on many phones yet.
 * Phone alerts work on Android. On an iPhone they work only when Nirvah is opened from the home screen. **Add to calendar** is there for every phone.
 * You mark every "yes" by hand.
 * Tasks do not sync between devices.
