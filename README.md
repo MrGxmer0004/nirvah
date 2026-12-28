@@ -62,9 +62,9 @@ People can also ask you directly. Share your own link, and they write or say wha
 * **Replies in their language.** The person who asked gets a voice note in any of 11 languages. If the voice says a name wrong, you say it once and Nirvah remembers.
 * **Claims only what it knows.** If you reminded Rohan, the reply says you reminded Rohan. It never says Rohan has done it.
 
-## Five Sarvam products, each with a job
+## Six Sarvam products, each with a job
 
-Nirvah uses no other AI provider. Speech to text, language understanding, photo reading, translation and text to speech all run on Sarvam.
+Nirvah uses no other AI provider. Speech to text, language understanding, photo reading, translation, text to speech and the last check on a reply all run on Sarvam.
 
 | Sarvam product | Job in Nirvah | Why it fits | Code |
 |---|---|---|---|
@@ -73,8 +73,9 @@ Nirvah uses no other AI provider. Speech to text, language understanding, photo 
 | **Document AI** | Reads the text in a photo of a notice or a handwritten list | It is made for both printed and handwritten pages, and it reads Indian languages and English. You see the text first, fix anything that is wrong and say who asked. Nothing happens until you have checked it. | [`readPhoto.ts`](src/lib/readPhoto.ts) |
 | **Mayura** | Puts the reply into nine more Indian languages | Its modern colloquial mode reads like everyday speech. Our code checks that every name and number survived, and keeps the English reply if one did not. | [`translate.ts`](src/lib/translate.ts) |
 | **Bulbul v4 Flash** | Speaks the reply | It has a voice for each of the 11 languages. For Hindi, we listened to four voices and picked Simran, which sounded the warmest and most natural. | [`speak.ts`](src/lib/speak.ts) |
+| **Prism** | Checks a reply about a helper before you see it | It answers one question with a probability: does the reply say something is done when the helper has only agreed? If so, Nirvah writes it again, or uses a safe sentence. | [`checkReply.ts`](src/lib/checkReply.ts) |
 
-**Prism is next.** [Sarvam Prism](https://github.com/MrGxmer0004/nirvah/blob/prakhar/prism/src/lib/checkReply.ts) will give each reply about a helper a second look: does it say something is done when the helper has only agreed? In our test it was right on all 11 helper replies. The check and its test set are on the `prakhar/prism` branch, and are not in the live app yet.
+Prism was right on all 11 helper replies in our small test, which we also used to choose its limits. It doesn't check tasks you did alone, because there it flagged some honest replies. If Prism is slow, the reply goes ahead after our own rules have checked it. Every score is in [`prism-results.md`](evals/prism-results.md).
 
 **Here is what came back in a spoken run on the live app on 26 December.** The speaker was a computer voice.
 
@@ -167,7 +168,7 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 
 ## What is not done yet
 
-* When Nirvah is opened from the phone's home screen, the voice input can miss words, so you may need to say it again. In our test it worked well in Chrome. We are changing the button from hold to tap.
+* When Nirvah is opened from the phone's home screen, the voice input can miss words, so you may need to say it again. In our test it worked well in Chrome. We have since changed the button from hold to tap, and still have to test it again with new people.
 * Phone alerts work on Android. On an iPhone they work only when Nirvah is opened from the home screen. **Add to calendar** is there for every phone.
 * You mark every "yes" by hand.
 * Tasks do not sync between devices.
