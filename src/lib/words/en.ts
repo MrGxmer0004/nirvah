@@ -271,7 +271,7 @@ export const EN = {
   callAbout: "It will ask about this: {task}, in {area}.",
   callAsksTime: "It will ask if this time works: {time}. Then it will ask what it costs.",
   callLimit: "It won't agree to more than {price}. It won't pay or share your address.",
-  callPrivacy: "Sarvam makes the call. Nirvah doesn't record it, and our server doesn't keep the number.",
+  callPrivacy: "Sarvam makes the call and may record it. Our server doesn't keep the number.",
   callPretend: "This copy of Nirvah only pretends. No phone will ring.",
   callNow: "Call now",
   callStarting: "Starting…",

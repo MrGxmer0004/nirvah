@@ -66,7 +66,7 @@ People can also ask you directly. Share your own link, and they write or say wha
 * **Replies in their language.** The person who asked gets a voice note in any of 11 languages. If the voice says a name wrong, you say it once and Nirvah remembers.
 * **Claims only what it knows.** If you reminded Rohan, the reply says you reminded Rohan. It never says Rohan has done it.
 
-**Built, but not switched on yet: Call for me.** Some tasks need a plumber or a shop, and nobody likes making that call. You say what you need, when, and the most you'd pay. A Sarvam voice agent then phones them, says that it is an AI assistant, and asks about the time and the price. It never agrees to more than your limit, never pays, and never shares your full address. If the answer isn't clear, you decide. We haven't made a real call from the app yet, so the button is hidden on the live site.
+**New, still being tested: Call for me.** Some tasks need a plumber or a shop, and nobody likes making that call. You say what you need, when, and the most you'd pay. A Sarvam voice agent then phones them, says that it is an AI assistant, and asks about the time and the price. It never agrees to more than your limit, never pays, and never shares your full address. If the answer isn't clear, you decide. The button is on the live site, but it only rings numbers that agreed to take part, and Sarvam may record the call. We haven't made a real call from the app yet.
 
 ## Seven Sarvam products, each with a job
 
