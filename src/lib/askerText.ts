@@ -641,6 +641,7 @@ export function askerText(language: AskLanguage) {
     needRelation: withOwner(lines.needRelation),
     sent: withOwner(lines.sent),
     sms: withOwner(lines.sms),
+    whatsApp: withOwner(lines.sms.replace("SMS", "WhatsApp")),
     another: withOwner(lines.another),
     new: withOwner(lines.new),
     declined: withOwner(lines.declined),

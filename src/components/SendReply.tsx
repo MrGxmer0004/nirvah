@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { buildSmsLink } from "@/lib/sms";
 import { canShareFile, voiceNote } from "@/lib/voiceNote";
+import { MessageLink } from "./MessageLink";
 import { SentQuestion } from "./SentQuestion";
-import { CopyIcon, MessageIcon, ShareIcon } from "./icons";
+import { CopyIcon, ShareIcon } from "./icons";
 import { Button, Problem, buttonStyles } from "./ui";
 
 /** Sends the reply to the person who asked, from the user's own phone: as a voice note, or as the exact words. */
@@ -69,11 +69,9 @@ export function SendReply({
     );
   }
 
-  // No number is saved for the person who asked: the user picks them in the messages app.
+  // No number is saved for the person who asked: the user picks them in the messages app, or in WhatsApp.
   const message = (look: string) => (
-    <a className={look} href={buildSmsLink("", text)} onClick={() => setAsking(true)}>
-      <MessageIcon />Send as a message
-    </a>
+    <MessageLink className={look} text={text} label="Send as a message" onClick={() => setAsking(true)} />
   );
   return (
     <div role="group" aria-label={`Send it to ${name}`} className="flex flex-col gap-3">

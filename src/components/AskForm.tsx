@@ -7,10 +7,10 @@ import { forgetSent, rememberSent, useSent } from "@/lib/askerMemory";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { dayAndTime, endOfDay, endOfWeek, inDays, indiaDay } from "@/lib/indiaTime";
 import { addWords } from "@/lib/recording";
-import { buildSmsLink } from "@/lib/sms";
 import type { Relation } from "@/lib/types";
+import { MessageLink } from "./MessageLink";
 import { TapToSpeak } from "./TapToSpeak";
-import { ArrowRightIcon, ClockIcon, CopyIcon, GlobeIcon, MessageIcon, Spinner, TickIcon } from "./icons";
+import { ArrowRightIcon, ClockIcon, CopyIcon, GlobeIcon, Spinner, TickIcon } from "./icons";
 import { Accented, BigTick, Button, Card, Choices, Problem, SafeNote, Screen, buttonStyles, fieldStyle, titleStyle } from "./ui";
 
 const MAX_TEXT = 500;
@@ -262,7 +262,12 @@ function SentAsk({ askCode, owner, sent, language }: {
         <>
           <a className={buttonStyles.main} href={path}>{words.openPage}<ArrowRightIcon /></a>
           <Button onClick={copy}>{copied ? <><TickIcon />{words.copied}</> : <><CopyIcon />{words.copy}</>}</Button>
-          <a className={`${buttonStyles.second} wrap-anywhere`} href={buildSmsLink("", words.smsText(owner, sent.text))}><MessageIcon />{words.sms(owner)}</a>
+          <MessageLink
+            className={`${buttonStyles.second} wrap-anywhere`}
+            text={words.smsText(owner, sent.text)}
+            label={words.sms(owner)}
+            laptopLabel={words.whatsApp(owner)}
+          />
           <Button look="quiet" className="wrap-anywhere" onClick={() => forgetSent(askCode)}>{words.another(owner)}</Button>
         </>
       }

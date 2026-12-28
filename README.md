@@ -162,7 +162,7 @@ Built with Next.js, TypeScript and Tailwind CSS. The Sarvam key stays on the ser
 
 Tasks you add yourself are saved only in your browser, unless you tap **Remind me** on one. So are the names you say to correct the voice. What people ask you through your link is kept on our server for 30 days, then deleted.
 
-**Remind me** saves your phone's alert address, who asked, the task, the time you promised and the mood you picked. This is deleted when the task is finished, or after 30 days. The alert goes to your phone through your browser's own push service, and only your browser can read it. **Add to calendar** makes the file on your phone and sends nothing.
+**Remind me** saves your phone's alert address, who asked, the task, the time you promised and the mood you picked. This is deleted when the task is finished, or after 30 days. The alert goes to your phone through your browser's own push service, and only your browser can read it. **Add to calendar** makes the file on your phone and sends nothing. On a laptop, **Google Calendar** and **Send on WhatsApp** open those sites with the words filled in, only when you tap them.
 
 What you say, type or photograph goes to Sarvam to be processed. We never store your recording or your photo. [Sarvam keeps documents and photos for 45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention).
 

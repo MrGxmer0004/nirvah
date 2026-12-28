@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { buildSmsLink } from "@/lib/sms";
 import type { SavedStep, StepAction } from "@/lib/tasks";
+import { MessageLink } from "./MessageLink";
 import { SentQuestion } from "./SentQuestion";
 import { CopyIcon, MessageIcon, TickIcon } from "./icons";
 import { Button, Card, Tile, buttonStyles, fieldStyle } from "./ui";
@@ -63,9 +63,7 @@ export function MessageCard({ step, tells = false, onAction }: {
       {step.state === "approved" && !asking && (
         <>
           <p className="text-good">Approved. It goes out only when you press send.</p>
-          <a className={buttonStyles.main} href={buildSmsLink(step.phone, step.text)} onClick={() => setAsking(true)}>
-            <MessageIcon />Send
-          </a>
+          <MessageLink className={buttonStyles.main} phone={step.phone} text={step.text} label="Send" onClick={() => setAsking(true)} />
           <div className="grid grid-cols-2 gap-3">
             <Button onClick={() => setEditing(true)}>Edit</Button>
             <Button onClick={copy}><CopyIcon />Copy</Button>

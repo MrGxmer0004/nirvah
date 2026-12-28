@@ -197,8 +197,23 @@ function fold(line: string): string {
   return rows.join("\r\n ");
 }
 
+interface CalendarTask { name: string; summary: string; promisedAt: string }
+
+const ENTRY_MS = 30 * 60 * 1000;
+
+/** Opens Google Calendar with the task filled in. The user still presses save there. */
+export function googleCalendarLink({ name, summary, promisedAt }: CalendarTask): string {
+  const start = new Date(promisedAt);
+  const query = new URLSearchParams({
+    action: "TEMPLATE",
+    text: (name ? `${name}: ${summary}` : summary).replace(/\s+/g, " ").trim(),
+    dates: `${icsTime(start)}/${icsTime(new Date(start.getTime() + ENTRY_MS))}`,
+  });
+  return `https://calendar.google.com/calendar/render?${query}`;
+}
+
 /** The text of an .ics calendar file for one task. The name is empty for the user's own idea. */
-export function calendarFile(task: { name: string; summary: string; promisedAt: string }): string {
+export function calendarFile(task: CalendarTask): string {
   const start = new Date(task.promisedAt);
   const title = icsText(task.name ? `${task.name}: ${task.summary}` : task.summary);
   // The Z means UTC, so every phone shows it in its own time zone.
@@ -212,7 +227,7 @@ export function calendarFile(task: { name: string; summary: string; promisedAt: 
     `UID:${numberFrom(`${task.name} ${task.summary}`).toString(16)}-${icsTime(start)}@nirvah`,
     `DTSTAMP:${icsTime(new Date())}`,
     `DTSTART:${icsTime(start)}`,
-    `DTEND:${icsTime(new Date(start.getTime() + 30 * 60 * 1000))}`,
+    `DTEND:${icsTime(new Date(start.getTime() + ENTRY_MS))}`,
     `SUMMARY:${title}`,
     "BEGIN:VALARM",
     "ACTION:DISPLAY",
