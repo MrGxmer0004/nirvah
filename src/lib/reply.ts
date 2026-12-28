@@ -1,7 +1,8 @@
 import type { AskLanguage } from "./asks";
+import { LIMIT, LIMIT_AFTER_REWRITE, checkReply, helperAgreed } from "./checkReply";
 import { GENDERED } from "./gender";
 import { SarvamError, chatJson, withOneRetry, type ChatMessage } from "./sarvam";
-import { translate } from "./translate";
+import { nameIn, translate } from "./translate";
 import type { Asker, LanguageCode, Relation, Reply, ReplyInput } from "./types";
 
 const MAX_LENGTH = 200;
@@ -38,7 +39,7 @@ const TU = /\b(tu|tujhe|tujhko|tujhse|tera|teri|tere)\b|(^|[^\p{L}\p{M}])(तू
 const TUM = /\b(tum|tumhe|tumhen|tumhein|tumko|tumse|tumne|tumhara|tumhari|tumhare)\b|तुम/i;
 const AAP = /\b(aap|aapko|aapka|aapki|aapke)\b|(^|[^\p{L}\p{M}])आप(?!स)/iu;
 const WRONG_YOU: Record<Audience, RegExp[]> = {
-  parent: [TU, TUM], elder: [TU, TUM], family: [TU, AAP], friend: [AAP], other: [TU, TUM],
+  parent: [TU, TUM], elder: [TU, TUM], family: [TU, AAP], friend: [TU, AAP], other: [TU, TUM],
 };
 
 // Words that give away a Hindi sentence when the user asked for English.
@@ -48,7 +49,7 @@ const TONE: Record<Audience, { feel: string; you: string }> = {
   parent: { feel: "Warm and respectful.", you: "aap" },
   elder: { feel: "Warm and respectful.", you: "aap" },
   family: { feel: "Warm.", you: "tum" },
-  friend: { feel: "Casual, the way friends talk.", you: "tu or tum" },
+  friend: { feel: "Casual, the way friends talk.", you: "tum, never tu" },
   other: { feel: "Polite.", you: "aap" },
 };
 
@@ -96,6 +97,37 @@ function inRoman(text: string): string {
     });
     return spelled.replace(/ee$/, "i").replace(/oo$/, "u");
   });
+}
+
+/** One rough spelling for "Kabir" and "कबीर". It keeps the vowels, so that "नेहा" is not taken for "ने". */
+const rough = (word: string) =>
+  inRoman(word).toLowerCase().replace(/ee/g, "i").replace(/oo/g, "u").replace(/q/g, "k").replace(/w/g, "v").replace(/ph/g, "f").replace(/z/g, "j")
+    .replace(/(?<=.)a+/g, "").replace(/(.)\1+/g, "$1");
+
+/**
+ * The reply with names the way the user said them, for the voice. names holds them in Devanagari.
+ * Hindi and English voices read that as it is. For the other languages it goes into their own script first.
+ */
+export async function sayNames(spoken: string, asker: string, names: Record<string, string>, language: AskLanguage): Promise<string> {
+  const reads = ["hi-IN", "mr-IN", "en-IN"].includes(language);
+  let aloud = spoken;
+  for (const [name, said] of Object.entries(names)) {
+    if (name === asker) {
+      const start = reads ? said : await nameIn(said, language).catch(() => null);
+      if (start) aloud = aloud.replace(/^[^,]+,/, `${start},`);
+      continue;
+    }
+    // In the other languages an ending is often joined to a name, so there only the first name is changed.
+    if (!["hi-IN", "en-IN"].includes(language)) continue;
+    const parts = name.split(/\s+/).map(rough);
+    const words = [...aloud.matchAll(/[\p{L}\p{M}]+/gu)];
+    const comma = aloud.indexOf(",");
+    const at = words.findIndex((word, i) => word.index > comma && parts.every((part, n) => part !== "" && words[i + n] && rough(words[i + n][0]) === part));
+    if (at < 0) continue;
+    const last = words[at + parts.length - 1];
+    aloud = aloud.slice(0, words[at].index) + said + aloud.slice(last.index + last[0].length);
+  }
+  return aloud;
 }
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -169,7 +201,7 @@ function yours({ askedBy, language }: ReplyInput): string {
     parent: "aapka, aapki or aapke",
     elder: "aapka, aapki or aapke",
     family: "tumhara, tumhari or tumhare",
-    friend: "tera, teri or tere",
+    friend: "tumhara, tumhari or tumhare",
     other: "aapka, aapki or aapke",
   }[audienceOf(askedBy)] + " (the form that fits the thing: mera chashma, meri kitaab, mere notes)";
 }
@@ -251,20 +283,54 @@ function brokenCopy(copy: string, roman: string, input: ReplyInput): string | nu
   return null;
 }
 
+const TOLD = /^Confirmed: the user has (told|reminded) (.+)$/;
+
+/** Who was told or reminded, when that was the whole task. */
+function toldIn(facts: string[]): { how: string; names: string[] } | null {
+  const [, how, names] = facts.map((fact) => fact.match(TOLD)).find(Boolean) ?? [];
+  return names ? { how, names: names.split(", ") } : null;
+}
+
+const listOf = (names: string[], and: string) => [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(` ${and} `);
+/** A name for the Hindi voice. In Roman letters it is still better than no reply. */
+const inHindi = async (name: string) => nameToSpeak(name) ?? nameIn(name, "hi-IN").catch(() => name);
+
+/**
+ * Says that the message was passed on, and nothing else. The sentence is ours: a model would sometimes add
+ * that the other person has done their part, or will.
+ */
+async function toldReply({ askedBy, language }: ReplyInput, { how, names }: { how: string; names: string[] }): Promise<Reply> {
+  if (language === "en-IN") {
+    const text = `${askedBy.name}, ${listOf(names, "and")} ${names.length > 1 ? "have" : "has"} been ${how}.`;
+    return { text, spoken: text };
+  }
+  const [asker, ...others] = await Promise.all([askedBy.name, ...names].map(inHindi));
+  const reminded = how === "reminded";
+  return {
+    text: `${askedBy.name}, ${listOf(names.map((name) => (DEVANAGARI.test(name) ? capital(inRoman(name)) : name)), "aur")} ko ${reminded ? "yaad dila" : "bata"} diya hai.`,
+    spoken: `${asker}, ${listOf(others, "और")} को ${reminded ? "याद दिला" : "बता"} दिया है।`,
+  };
+}
+
 /** The reply in Roman letters to show and send, and in Devanagari to speak. In English both are the same. */
 export async function buildReply(asked: ReplyInput): Promise<Reply> {
   const input = romanInput(asked);
   if (!input.confirmedFacts.some((fact) => fact.startsWith("Confirmed:"))) {
     throw new Error("Nothing is confirmed yet, so there is nothing to tell.");
   }
+  const told = toldIn(asked.confirmedFacts);
+  if (told) return toldReply(asked, told);
   let followUp: ChatMessage[] = [];
+  let tries = 0;
   try {
     return await withOneRetry(async () => {
+      const limit = ++tries === 1 ? LIMIT : LIMIT_AFTER_REWRITE;
       const answer = await chatJson(systemPrompt(input), input.confirmedFacts.join("\n"), "reply", schema(input.language), followUp);
       const [text, copy] = KEYS[input.language].map((key) =>
         String((answer as Record<string, unknown> | null)?.[key] ?? "").trim(),
       );
-      const broken = brokenRule(text, input) ?? (copy === undefined ? null : brokenCopy(copy, text, input));
+      const broken = brokenRule(text, input) ?? (copy === undefined ? null : brokenCopy(copy, text, input))
+        ?? (helperAgreed(input.confirmedFacts) && (await checkReply(text, input.confirmedFacts, limit)).claimsTooMuch ? "it says something that no Confirmed line shows" : null);
       if (broken) {
         // Asked the same way, the model would make the same mistake.
         followUp = [
@@ -301,8 +367,8 @@ export async function buildReplyIn(input: Omit<ReplyInput, "language">, language
   const english: ReplyInput = { ...input, language: "en-IN" };
   const { text: original } = await buildReply(english);
   // The safe sentence holds the task as a note, "Pay the bill: it is done". Translated, that reads as an order to the asker.
-  if (original === safeReply(english).text) return { text: original, spoken: original, original, translated: false };
-  const { text, translated } = await translate(original, "en-IN", language, [input.askedBy.name, ...helperNames(romanInput(english))]);
+  if (!toldIn(input.confirmedFacts) && original === safeReply(english).text) return { text: original, spoken: original, original, translated: false };
+  const { text, translated } = await translate(original, "en-IN", language, [input.askedBy.name, ...(toldIn(input.confirmedFacts)?.names ?? helperNames(romanInput(english)))]);
   return { text, spoken: text, original, translated };
 }
 

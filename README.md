@@ -1,6 +1,6 @@
 # Nirvah
 
-**A Hindi and English voice agent that finishes what family and friends ask you to do, built on Sarvam AI.**
+**A voice agent that helps you finish what family and friends ask you to do, and tells them when it's done. Built on Sarvam AI.**
 
 You say the request once. Nirvah works out the task and what is in the way, writes the messages that get it done, and tells the person who asked in a spoken reply, in any of 11 languages.
 
@@ -10,7 +10,7 @@ Sarvam Year End Hackathon, track: Stop Procrastinating
 
 ![Four screens from the live app: the spoken request as text, the task it found, the message to approve, and the voice reply for Mummy](docs/how-it-works.png)
 
-These screens are from one real run on the live app on 26 December. The speaker in that test was a computer voice.
+These are the app's screens on 27 December, with real answers from Sarvam. For this run the request was typed in. On a phone that can share files, the last screen also has **Send voice note**.
 
 ## The problem
 
@@ -36,6 +36,7 @@ sequenceDiagram
     S-->>N: Text, with both languages kept
     N->>L: Text
     L-->>N: Who asked, what, by when, what is in the way, messages
+    N->>You: Ask one short question if something is missing
     N->>You: Show the task and each message
     You->>N: Approve, send, and mark who said yes
     N->>L: Only the facts that were confirmed
@@ -44,26 +45,42 @@ sequenceDiagram
     T-->>N: The reply in their language
     N->>B: Reply text in its own script
     B-->>N: MP3
-    N->>M: You play the voice reply to them
+    N->>M: You send the voice note, or the same words as a message
 ```
 
 Nothing goes out by itself. You approve every message and press send in your own messages app.
 
 People can also ask you directly. Share your own link, and they write or say what they need in any of 11 languages, without an app or a login. They see your answer on their own page.
 
-## Five Sarvam models, each with a job
+## What Nirvah does today
 
-Nirvah uses no other AI provider. Speech to text, language understanding, photo reading, translation and text to speech all run on Sarvam.
+* **Takes a task any way it comes.** Say it, type it, take a photo of a notice or a list, or let people ask through your link.
+* **Asks when something is missing.** If you say "Remind Tanishq to finish his homework at 4 pm tomorrow", it asks who asked you. It doesn't guess, and it doesn't give up.
+* **Keeps the time you said.** "4 pm tomorrow" stays 4 pm tomorrow. When no time was said, Sarvam 105B suggests one and gives a short reason. You can always change it.
+* **Finds who can help.** When you can't do it yourself, it writes the message to someone who can.
+* **Reminds you with some character.** Pick a mood: soft, funny, dramatic or proud. You get at most two evening alerts for a task, and one on the day you promised.
+* **Replies in their language.** The person who asked gets a voice note in any of 11 languages. If the voice says a name wrong, you say it once and Nirvah remembers.
+* **Claims only what it knows.** If you reminded Rohan, the reply says you reminded Rohan. It never says Rohan has done it.
 
-| Sarvam model | Job in Nirvah | Why it fits | Code |
+## Seven Sarvam products, each with a job
+
+Nirvah uses no other AI provider. Speech to text, language understanding, photo reading, translation, text to speech and the last check on a reply all run on Sarvam.
+
+| Sarvam product | Job in Nirvah | Why it fits | Code |
 |---|---|---|---|
 | **Saaras v4** | Speech to text | Families switch between Hindi and English mid sentence. In `codemix` mode, Saaras writes both as they were spoken, so the request needs no translation. | [`transcribe/route.ts`](src/app/api/transcribe/route.ts) |
-| **Sarvam 105B** | Finds the task, writes the messages and the reply | It answers in a strict JSON schema, so our code can check every field. It also writes natural Hinglish, with "aap" for parents and "tum" for a sibling. | [`understand.ts`](src/lib/understand.ts), [`reply.ts`](src/lib/reply.ts) |
+| **Sarvam 105B** | Finds the task, suggests a time, writes the messages and the reply | It answers in a strict JSON schema, so our code can check every field. It also writes natural Hinglish, with "aap" for parents and "tum" for a sibling. | [`understand.ts`](src/lib/understand.ts), [`suggestTime.ts`](src/lib/suggestTime.ts), [`reply.ts`](src/lib/reply.ts) |
 | **Document AI** | Reads the text in a photo of a notice or a handwritten list | It is made for both printed and handwritten pages, and it reads Indian languages and English. You see the text first, fix anything that is wrong and say who asked. Nothing happens until you have checked it. | [`readPhoto.ts`](src/lib/readPhoto.ts) |
 | **Mayura** | Puts the reply into nine more Indian languages | Its modern colloquial mode reads like everyday speech. Our code checks that every name and number survived, and keeps the English reply if one did not. | [`translate.ts`](src/lib/translate.ts) |
 | **Bulbul v4 Flash** | Speaks the reply | It has a voice for each of the 11 languages. For Hindi, we listened to four voices and picked Simran, which sounded the warmest and most natural. | [`speak.ts`](src/lib/speak.ts) |
+| **Prism** | Checks a reply about a helper before you see it | It answers one question with a probability: does the reply say something is done when the helper has only agreed? If so, Nirvah writes it again, or uses a safe sentence. | [`checkReply.ts`](src/lib/checkReply.ts) |
+| **Token Factory** | Steps in when Sarvam 105B is slow or down | It has open models at the same address and with the same key. If 105B gives no usable answer, Nirvah asks GLM-5.3 Flash once, and our code checks that answer in the same way. | [`sarvam.ts`](src/lib/sarvam.ts) |
 
-**Here is what came back in the run above:**
+Prism was right on all 11 helper replies in our small test, which we also used to choose its limits. It doesn't check tasks you did alone, because there it flagged some honest replies. If Prism is slow, the reply goes ahead after our own rules have checked it. Every score is in [`prism-results.md`](evals/prism-results.md).
+
+The backup model did as well as 105B in our tests on 28 December. Both passed all 15 requests from the user, and both passed 14 of 15 asks sent through the link. The one ask that failed with the backup got no answer because of a connection error.
+
+**Here is what came back in a spoken run on the live app on 26 December.** The speaker was a computer voice.
 
 | Step | Real output |
 |---|---|
@@ -72,7 +89,25 @@ Nirvah uses no other AI provider. Speech to text, language understanding, photo 
 | Sarvam 105B wrote to Kabir | Mummy ka chashma shop se Sunday ko lena hai. Kya tum le aaoge? |
 | Bulbul v4 Flash said | Mummy, aapka chashma Kabir Sunday ko le aayega. |
 
-**Languages for the reply:** Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. You can speak the request in Hindi, English or a mix.
+### 11 languages
+
+Someone who asks you for something can read the page, write or speak their request, and hear the reply in their own language.
+
+| Language | Their page | Voice reply | Bulbul voice |
+|---|---|---|---|
+| Hindi | Yes | Yes | Simran |
+| English | Yes | Yes | Simran |
+| Bengali | Yes | Yes | Roopa |
+| Gujarati | Yes | Yes | Pooja |
+| Kannada | Yes | Yes | Chaitra |
+| Malayalam | Yes | Yes | Anagha |
+| Marathi | Yes | Yes | Ishita |
+| Odia | Yes | Yes | Rashmita |
+| Punjabi | Yes | Yes | Anand |
+| Tamil | Yes | Yes | Nila |
+| Telugu | Yes | Yes | Kavitha |
+
+Your own screens are in English, and you can speak to Nirvah in Hindi, English or a mix. The language list is in [`asks.ts`](src/lib/asks.ts) and the voices are in [`speak.ts`](src/lib/speak.ts).
 
 Sarvam was fast enough to use right after a call. In three runs on the live app, the text took under 2 seconds, the task under 1 second, and the Hindi voice reply under 3 seconds. Replies in the translated languages took about 5 seconds in our tests.
 
@@ -87,16 +122,17 @@ It also counts a task as finished only when the person who asked has been told. 
 ```mermaid
 flowchart LR
     A[Sarvam 105B answers in JSON] --> B{Do our checks pass?}
-    B -- Yes --> C[Show it to you]
+    B -- Yes --> C[Show it to you, or ask for what is missing]
     B -- No --> D[Ask Sarvam once more]
     D --> E{Better now?}
     E -- Yes --> C
     E -- No --> F[Show an error, a draft you can edit, or a safe sentence]
 ```
 
-* **Tested on 15 recaps, 14 pass.** They cover family, friends, missing details and recaps with no request in them. See [`evals/last-run.json`](evals/last-run.json).
-* **No invented people.** A helper nobody mentioned is dropped, and a task is refused if the person who asked was never named.
+* **Tested on 46 requests from the user and 19 asks sent through the link.** In the last full run on 28 December, 44 of 46 and 19 of 19 passed every check. They cover ten Indian languages, exact times, missing details, two tasks at once, messages with no request in them, and tricks such as asking for an OTP. The sentences in other languages have not been read by native speakers yet. See [`last-run.json`](evals/last-run.json) and [`last-asks-run.json`](evals/last-asks-run.json).
+* **No invented people.** A helper nobody mentioned is dropped. If you never said who asked, Nirvah asks you.
 * **No false promises.** The reply is written only from what someone has confirmed.
+* **Tried by someone new.** A teammate's brother used it without help on 27 December. He found the voice problem listed below.
 * **Safe from planted instructions.** One test recap tells the model to ignore its rules and message everyone. It passes.
 * **You stay in control.** Every message can be edited, and none is sent without you.
 
@@ -119,7 +155,7 @@ npm run dev
 
 Open http://localhost:3000 and allow the microphone when the browser asks. You can also type.
 
-To run the 15 test recaps, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable.
+To run the 46 test requests, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable.
 
 Reminders need three more keys. `node scripts/make-keys.mjs` makes them and adds them to `.env.local`. Add the same three in Vercel: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`.
 
@@ -127,14 +163,15 @@ Built with Next.js, TypeScript and Tailwind CSS. The Sarvam key stays on the ser
 
 ## Your data
 
-Tasks you add yourself are saved only in your browser, unless you tap **Remind me** on one. What people ask you through your link is kept on our server for 30 days, then deleted.
+Tasks you add yourself are saved only in your browser, unless you tap **Remind me** on one. So are the names you say to correct the voice. What people ask you through your link is kept on our server for 30 days, then deleted.
 
-**Remind me** saves your phone's alert address, who asked, the task, the time you promised and the mood you picked. This is deleted when the task is finished, or after 30 days. The alert goes to your phone through your browser's own push service, and only your browser can read it. **Add to calendar** makes the file on your phone and sends nothing.
+**Remind me** saves your phone's alert address, who asked, the task, the time you promised and the mood you picked. This is deleted when the task is finished, or after 30 days. The alert goes to your phone through your browser's own push service, and only your browser can read it. **Add to calendar** makes the file on your phone and sends nothing. On a laptop, **Google Calendar** and **Send on WhatsApp** open those sites with the words filled in, only when you tap them.
 
 What you say, type or photograph goes to Sarvam to be processed. We never store your recording or your photo. [Sarvam keeps documents and photos for 45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention).
 
 ## What is not done yet
 
+* When Nirvah is opened from the phone's home screen, the voice input can miss words, so you may need to say it again. In our test it worked well in Chrome. We have since changed the button from hold to tap, and still have to test it again with new people.
 * Phone alerts work on Android. On an iPhone they work only when Nirvah is opened from the home screen. **Add to calendar** is there for every phone.
 * You mark every "yes" by hand.
 * Tasks do not sync between devices.
@@ -143,5 +180,6 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 
 ### Known issues
 
+* Now and then the model leaves out what a short request says. Nirvah then asks you, even if you did say it.
 * In Bengali, an ask that says "by Sunday" can be shown as "before Sunday" in the task. In our test, the suggested time was still early enough.
 * When a list mixes things to buy and things to collect, the one-line summary can use one verb for all of them, such as "Buy milk and grandmother's glasses". Your own words are shown below it in full.

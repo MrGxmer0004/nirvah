@@ -32,6 +32,7 @@ function statusOf(task: SavedTask): string {
   const state = taskState(task);
   if (mustCheckFirst(task)) return "Check this one first";
   if (state === "closed" && task.tellMe === false) return "Done";
+  if (state === "arranged" && task.understood.tell) return "Message sent";
   return state === "needs_approval" && task.steps.length === 0 ? "Only you can do this one" : STATUS[state];
 }
 
@@ -76,7 +77,7 @@ export default function Home() {
     setWorking(true);
     const asked = Date.now();
     // Any time can be changed, so a failed suggestion still leaves something to start from.
-    const suggestion = await post<{ at: string; reason: string }>("/api/suggest-time", {
+    const suggestion = await post<{ at: string | null; reason: string }>("/api/suggest-time", {
       summary: understood.summary,
       dueSpoken: understood.dueSpoken,
     }).catch(() => ({ at: fromIndia(`${inDays(1, asked)}T18:00`)!, reason: "Change it if it doesn't suit you." }));

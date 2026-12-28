@@ -87,7 +87,7 @@ export function numbersIn(text: string): string[] {
 const spelledNames = new Map<string, string>();
 
 /** How the name is written in the other language. Asked once, then remembered. */
-async function nameIn(name: string, to: AskLanguage): Promise<string> {
+export async function nameIn(name: string, to: AskLanguage): Promise<string> {
   if (inScriptOf(name, to)) return name;
   const key = `${to}:${name}`;
   const known = spelledNames.get(key);

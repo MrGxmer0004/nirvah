@@ -76,13 +76,18 @@ export function mustCheckFirst(task: SavedTask): boolean {
 }
 
 /** The only place that decides where a task stands. */
-export function taskState(task: Pick<SavedTask, "steps" | "doneByUser" | "closedAt" | "askId">): TaskState {
+export function taskState(task: Pick<SavedTask, "understood" | "steps" | "doneByUser" | "closedAt" | "askId">): TaskState {
   if (task.closedAt) return "closed";
   if (task.doneByUser) return "ready_to_tell";
   // Nobody was asked, so only the user can say it is done. Empty is never "confirmed".
   if (task.steps.length === 0) return "needs_approval";
   const is = (...states: StepState[]) => (step: SavedStep) => states.includes(step.state);
   if (task.steps.some(is("declined"))) return "stuck";
+  // To tell or remind someone, the message is the whole job. Nobody has to say yes to it.
+  if (task.understood.tell) {
+    if (!task.steps.every(is("sent", "confirmed"))) return "needs_approval";
+    return task.askId ? "arranged" : "ready_to_tell";
+  }
   // The asker's page will say "Done", and helpers who agreed have not done it yet.
   if (task.steps.every(is("confirmed"))) return task.askId ? "arranged" : "ready_to_tell";
   if (task.steps.some(is("sent", "confirmed"))) return "waiting";
@@ -118,8 +123,16 @@ export function applyToStep(step: SavedStep, action: StepAction): SavedStep {
 
 export function updateStep(task: SavedTask, stepId: string, action: StepAction): SavedTask {
   if (task.closedAt) return task;
-  return { ...task, steps: task.steps.map((step) => (step.id === stepId ? applyToStep(step, action) : step)) };
+  const changed = { ...task, steps: task.steps.map((step) => (step.id === stepId ? applyToStep(step, action) : step)) };
+  // The one who asked has just read the message, so there is nobody left to tell.
+  return onlyTellsAsker(changed) ? closeTask(changed) : changed;
 }
+
+const sameName = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
+
+/** "Tanishq asked me to remind him": the message goes to the one who asked. */
+export const onlyTellsAsker = ({ understood, steps }: Pick<SavedTask, "understood" | "steps">) =>
+  Boolean(understood.tell && steps.length > 0 && steps.every(({ to }) => sameName(to, understood.askedBy?.name ?? "")));
 
 /** "I've done it", for a task where nobody had to be asked, or for one that came from an ask. */
 export function markDoneByUser(task: SavedTask): SavedTask {
@@ -139,6 +152,13 @@ export const replyForPage = (task: SavedTask) => task.replySpoken ?? task.replyT
 /** What the spoken reply may be built from. Only confirmed steps are told as fact. */
 export function confirmedFacts(task: SavedTask): string[] {
   const askedFor = `Asked for: ${topicOf(task) || "your request"}`;
+  const { tell } = task.understood;
+  if (tell && task.steps.length > 0) {
+    const sent = task.steps.filter(({ state }) => state === "sent" || state === "confirmed");
+    if (sent.length === 0 && !task.doneByUser) return [askedFor];
+    // Only that they know. Whether they did their part is not ours to say.
+    return [askedFor, `Confirmed: the user has ${tell} ${(sent.length ? sent : task.steps).map(({ to }) => to).join(", ")}`];
+  }
   // Once it is finished, who had agreed to help would read as a promise again.
   if (task.doneByUser) return [askedFor, "Confirmed: the user has done it themselves"];
   return [

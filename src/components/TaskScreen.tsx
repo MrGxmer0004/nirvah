@@ -106,7 +106,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
   return (
     <div className="fade-in flex flex-1 flex-col gap-4">
       <div>
-        <h1 className={titleStyle}>{task.steps.length ? TITLES[state] : "Only you can do this one"}</h1>
+        <h1 className={titleStyle}>{state === "arranged" && task.understood.tell ? "Message sent" : task.steps.length ? TITLES[state] : "Only you can do this one"}</h1>
         <p className="mt-1 break-words text-soft">
           For {name}{shownTopic(task) && `: ${shownTopic(task)}`}
         </p>
@@ -147,6 +147,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
         <MessageCard
           key={step.id}
           step={step}
+          tells={task.understood.tell !== undefined}
           onAction={(action) => changeTask(task.id, (current) => updateStep(current, step.id, action))}
         />
       ))}

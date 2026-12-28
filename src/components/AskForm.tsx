@@ -6,10 +6,11 @@ import { askerText } from "@/lib/askerText";
 import { forgetSent, rememberSent, useSent } from "@/lib/askerMemory";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { dayAndTime, endOfDay, endOfWeek, inDays, indiaDay } from "@/lib/indiaTime";
-import { buildSmsLink } from "@/lib/sms";
+import { addWords } from "@/lib/recording";
 import type { Relation } from "@/lib/types";
-import { HoldToSpeak } from "./HoldToSpeak";
-import { ArrowRightIcon, ClockIcon, CopyIcon, GlobeIcon, MessageIcon, Spinner, TickIcon } from "./icons";
+import { MessageLink } from "./MessageLink";
+import { TapToSpeak } from "./TapToSpeak";
+import { ArrowRightIcon, ClockIcon, CopyIcon, GlobeIcon, Spinner, TickIcon } from "./icons";
 import { Accented, BigTick, Button, Card, Choices, Problem, SafeNote, Screen, buttonStyles, fieldStyle, titleStyle } from "./ui";
 
 const MAX_TEXT = 500;
@@ -56,6 +57,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
   const [relation, setRelation] = useState<Relation | null>(null);
   const [tellMe, setTellMe] = useState(true);
   const [working, setWorking] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [problem, setProblem] = useState<{ field: Field; text: string } | null>(null);
   const words = askerText(language);
 
@@ -69,7 +71,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
   }
 
   async function send() {
-    if (working) return;
+    if (working || speaking) return;
     const { at: suggestedAt, passed } = choiceNow(when, day);
     const missing = (field: Field, text: string) => {
       setProblem({ field, text });
@@ -146,12 +148,13 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
           }}
         />
         {at("ask") && <Problem id="ask-problem">{at("ask")}</Problem>}
-        <HoldToSpeak
+        <TapToSpeak
           disabled={working}
           words={words}
+          onBusy={setSpeaking}
           onProblem={(message) => setProblem(message ? { field: "mic", text: message } : null)}
           onText={(spoken) => {
-            setText((typed) => (typed.trim() ? `${typed.trim()} ${spoken}` : spoken).slice(0, MAX_TEXT));
+            setText((typed) => addWords(typed, spoken, MAX_TEXT));
             setProblem(null);
           }}
         />
@@ -225,7 +228,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
         </label>
         <SafeNote>{words.safe}</SafeNote>
         {at("send") && <Problem>{at("send")}</Problem>}
-        <Button type="submit" look="main" disabled={working}>
+        <Button type="submit" look="main" disabled={working || speaking}>
           {working ? <><Spinner />{words.sending}</> : <>{words.send}<ArrowRightIcon /></>}
         </Button>
       </Card>
@@ -259,7 +262,12 @@ function SentAsk({ askCode, owner, sent, language }: {
         <>
           <a className={buttonStyles.main} href={path}>{words.openPage}<ArrowRightIcon /></a>
           <Button onClick={copy}>{copied ? <><TickIcon />{words.copied}</> : <><CopyIcon />{words.copy}</>}</Button>
-          <a className={`${buttonStyles.second} wrap-anywhere`} href={buildSmsLink("", words.smsText(owner, sent.text))}><MessageIcon />{words.sms(owner)}</a>
+          <MessageLink
+            className={`${buttonStyles.second} wrap-anywhere`}
+            text={words.smsText(owner, sent.text)}
+            label={words.sms(owner)}
+            laptopLabel={words.whatsApp(owner)}
+          />
           <Button look="quiet" className="wrap-anywhere" onClick={() => forgetSent(askCode)}>{words.another(owner)}</Button>
         </>
       }

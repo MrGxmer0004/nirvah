@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { post, problemText } from "@/lib/api";
 import { saveOwner, useOwner, type Owner } from "@/lib/ownerStore";
-import { buildSmsLink } from "@/lib/sms";
-import { CopyIcon, MessageIcon, ShareIcon, Spinner, TickIcon } from "./icons";
+import { CopyIcon, ShareIcon, Spinner, TickIcon } from "./icons";
+import { MessageLink } from "./MessageLink";
 import { Button, Card, Problem, Tile, buttonStyles, fieldStyle } from "./ui";
 
 const INVITE = "Need something from me? Ask me here:";
@@ -92,9 +92,7 @@ export function ShareLink({ intro, onMade }: { intro: boolean; onMade: () => voi
               <Button className="grow px-3!" onClick={copy}>
                 {copied ? <><TickIcon />Copied</> : <><CopyIcon />Copy</>}
               </Button>
-              <a className={`${buttonStyles.second} grow px-3!`} href={buildSmsLink("", `${INVITE} ${link}`)}>
-                <MessageIcon />Send by SMS
-              </a>
+              <MessageLink className={`${buttonStyles.second} grow px-3!`} text={`${INVITE} ${link}`} label="Send by SMS" />
             </div>
           </>
         ) : (

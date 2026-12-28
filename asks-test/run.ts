@@ -8,15 +8,20 @@ import { GET as list, POST as send } from "../src/app/api/asks/route";
 import { POST as makeOwner } from "../src/app/api/owner/route";
 import { POST as makeReply } from "../src/app/api/reply/route";
 import { POST as readPhoto } from "../src/app/api/read-photo/route";
+import { POST as transcribe } from "../src/app/api/transcribe/route";
 import { POST as understand } from "../src/app/api/understand/route";
 import { GET as status } from "../src/app/api/status/[statusCode]/route";
 import { POST as voice } from "../src/app/api/status/[statusCode]/voice/route";
+import { addWords, bestFormat } from "../src/lib/recording";
 import { fullText, shownTopic, splitDate } from "../src/lib/shownTask";
 import { suggestTime } from "../src/lib/suggestTime";
+import { NO_ANSWERS, whatIsMissing, withAnswers } from "../src/lib/clarify";
+import type { Understood } from "../src/lib/types";
+import { cleanReminder, onlyToBeTold, tellKind, wholeDue } from "../src/lib/understand";
 import { understandAsk } from "../src/lib/understandAsk";
 import { dayAndTime, endOfDay, endOfWeek, fromIndia, toIndia } from "../src/lib/indiaTime";
 import type { OwnerAsk } from "../src/lib/store";
-import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, newTask, replyForPage, taskFromAsk, taskState, topicOf, type SavedTask } from "../src/lib/tasks";
+import { addUnderstanding, closeTask, confirmedFacts, markDoneByUser, mustCheckFirst, newTask, replyForPage, taskFromAsk, taskState, topicOf, updateStep, type SavedTask } from "../src/lib/tasks";
 
 // These tests write asks, so they must never reach a real database.
 for (const [name, value] of Object.entries(process.env)) {
@@ -424,10 +429,12 @@ test("a last day stays a last day, and nobody guesses whose thing it is", async 
 test("a reason for a time never counts days or hours, or says before", async () => {
   const realFetch = globalThis.fetch;
   let reason = "";
-  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ slot: 1, reason }) } }] });
+  let slot = 1; // Saturday, 6 PM. The third is Sunday, 10 AM.
+  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ slot, reason }) } }] });
   process.env.SARVAM_API_KEY = "test";
-  const shown = async (said: string) => {
+  const shown = async (said: string, picked = 1) => {
     reason = said;
+    slot = picked;
     return (await suggestTime("Do the thing", null, new Date("2026-12-26T15:00:00+05:30"))).reason;
   };
   try {
@@ -441,18 +448,303 @@ test("a reason for a time never counts days or hours, or says before", async () 
       "That leaves a whole day to spare.",
       "You get 3 hours for it.",
       "A couple of days to sort the photos.",
+      "Most shops close by then.",
     ]) assert.equal(await shown(said), "This time fits the task.", said);
-    for (const said of [
-      "A calm morning to fill the form.",
-      "Sunday morning is a good time to fill forms.",
-      "Most tailors are open by then.",
-      "An easy one to finish this evening.",
-      "The task is for Sunday so this works.",
-    ]) assert.equal(await shown(said), said);
+    // It is also only shown for the day and the part of the day that it is about.
+    for (const [said, right, wrong] of [
+      ["A calm morning to fill the form.", 3, 1],
+      ["Sunday morning is a good time to fill forms.", 3, 1],
+      ["The task is for Sunday so this works.", 3, 1],
+      ["Tomorrow suits this one.", 3, 1],
+      ["An easy one to finish this evening.", 1, 3],
+      ["Most tailors are open by then.", 1, 0],
+    ] as const) {
+      assert.equal(await shown(said, right), said);
+      if (wrong) assert.equal(await shown(said, wrong), "This time fits the task.", said);
+    }
   } finally {
     globalThis.fetch = realFetch;
     delete process.env.SARVAM_API_KEY;
   }
+});
+
+test("a clock time the user said is used as it is, without asking Sarvam", async () => {
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ slot: 1, reason: "A calm time for it." }) } }] });
+  };
+  process.env.SARVAM_API_KEY = "test";
+  const now = new Date("2026-12-27T19:00:00+05:30");
+  try {
+    for (const said of ["at 4pm tomorrow", "kal shaam 4 baje"]) {
+      assert.deepEqual(await suggestTime("Remind Tanishq to complete his homework", said, now), { at: "2026-12-28T10:30:00.000Z", reason: "The time you said." });
+    }
+    assert.deepEqual(await suggestTime("Call Riya", "aaj 5 pm", now), { at: null, reason: "That time has passed. Pick a new one." });
+    assert.equal(calls, 0);
+    // A last time leaves a choice, so here Sarvam still picks.
+    assert.equal((await suggestTime("Call Riya", "by 4pm tomorrow", now)).reason, "A calm time for it.");
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("the date words keep the clock time and the small word that were said with them", () => {
+  assert.equal(wholeDue("tomorrow", "Remind tanishq to complete his homework at 4pm tomorrow"), "at 4pm tomorrow");
+  assert.equal(wholeDue("4pm tomorrow", "Send it by 4pm tomorrow"), "by 4pm tomorrow");
+  assert.equal(wholeDue("kal", "Rohan ko kal shaam 4 baje tak notes dene hain"), "kal shaam 4 baje tak");
+  assert.equal(wholeDue("Thursday", "send her the trip photos by Thursday, but"), "by Thursday");
+  assert.equal(wholeDue("Sunday ko", "Sunday ko aa jana, kal nahi"), "Sunday ko");
+  assert.equal(wholeDue("Saturday", "Meet me on Saturday"), "Saturday");
+});
+
+test("a missing detail is asked for, one at a time, and never called nothing to do", async () => {
+  const realFetch = globalThis.fetch;
+  let answer: object = {};
+  globalThis.fetch = async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
+  process.env.SARVAM_API_KEY = "test";
+  const step = (to: string) => ({ purpose: "main", to, text: "Kal tak kar loge?" });
+  const model = (changes: object) => {
+    answer = { hasRequest: true, askedBy: null, summary: "", dueSpoken: null, blocker: null, steps: [], ...changes };
+  };
+  const tell = async (transcript: string, askedBy?: string) => {
+    const found = await read<Understood>(await understand(post({ transcript, askedBy })));
+    return { ...found, missing: whatIsMissing(transcript, found) };
+  };
+  const TANISHQ = "Remind tanishq to complete his homework at 4pm tomorrow";
+  try {
+    // The model says that Tanishq asked, but the recap only says to remind him.
+    const homework = { askedBy: { name: "Tanishq", relation: "friend" }, summary: "Remind Tanishq to complete his homework", dueSpoken: "at 4pm tomorrow", steps: [step("Tanishq")] };
+    model(homework);
+    const first = await tell(TANISHQ);
+    assert.deepEqual([first.askedBy, first.missing, first.mentioned, first.dueSpoken], [null, "asker", ["Tanishq"], "at 4pm tomorrow"]);
+
+    // The user's answer goes in front of their own words, and is not overruled.
+    const recap = withAnswers(TANISHQ, { ...NO_ANSWERS, askedBy: "Tanishq" });
+    assert.equal(recap, `Tanishq asked me to do this: ${TANISHQ}`);
+    const second = await tell(recap, "Tanishq");
+    assert.deepEqual([second.askedBy, second.missing, second.mentioned], [{ name: "Tanishq", relation: "friend" }, null, undefined]);
+    assert.equal((await tell(withAnswers(TANISHQ, { ...NO_ANSWERS, askedBy: "Mummy" }), "Mummy")).askedBy?.name, "Mummy");
+
+    // A thing that is someone's still means that they asked.
+    model({ askedBy: { name: "Bua", relation: "family" }, summary: "Return Bua's cooker on Sunday", dueSpoken: "Sunday ko" });
+    const cooker = await tell("Bua ka cooker Sunday ko lautana hai");
+    assert.deepEqual([cooker.askedBy, cooker.missing], [{ name: "Bua", relation: "family" }, null]);
+
+    // No verb, no task. And a model that gives up does not end the talk.
+    model({ summary: "Homework" });
+    assert.equal((await tell("homework")).missing, "asker");
+    assert.equal((await tell("Mummy asked me to do this: homework", "Mummy")).missing, "task");
+    for (const summary of ["Do the task Mummy asked for at 4 PM tomorrow", "Do something for tomorrow", "Do the work by Friday", "Complete the task"]) {
+      model({ summary });
+      assert.equal((await tell("Mummy asked me to do this: kal 4 baje", "Mummy")).missing, "task", summary);
+    }
+    for (const summary of ["Finish the work on Bua's garden gate", "Do the dishes", "Do the homework"]) {
+      model({ summary });
+      assert.equal((await tell("Mummy asked me to do this: kal 4 baje", "Mummy")).summary, summary);
+    }
+    model({ hasRequest: false });
+    for (const words of ["homework", "kal 4 baje", TANISHQ, "Riya ko bolna hai ki class cancel hai", "रिया को बताना है कि आज class cancel है"]) {
+      assert.equal((await tell(words)).missing, "asker", words);
+    }
+    const known = await tell("Mummy asked me to do this: kal 4 baje", "Mummy");
+    assert.deepEqual([known.askedBy, known.missing], [{ name: "Mummy", relation: "parent" }, "task"]);
+    assert.equal(withAnswers("kal 4 baje", { askedBy: "Mummy", task: "Collect her glasses." }), "Mummy asked me to do this: Collect her glasses. kal 4 baje");
+
+    assert.equal((await tell("Kal subah mujhe station jaana hai, toh mere liye ek cab book kar do na")).missing, "own");
+    assert.equal((await tell("Nahi, bas aise hi baat hui. Mummy pooch rahi thi khana khaya ki nahi, aur bata rahi thi ki Riya ka result achha aaya.")).missing, "nothing");
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("to tell or remind someone, the message is the whole task", async () => {
+  const realFetch = globalThis.fetch;
+  let answer: object = {};
+  let chats = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/transliterate")) return Response.json({ transliterated_text: "तनिष्क" });
+    if (String(url).includes("/text-to-speech")) return Response.json({ audios: ["bXAz"] });
+    chats++;
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
+  };
+  process.env.SARVAM_API_KEY = "test";
+  const model = (asker: string, summary: string, ...to: string[]) => {
+    answer = {
+      hasRequest: true, askedBy: { name: asker, relation: "friend" }, summary, dueSpoken: null, blocker: null,
+      steps: to.map((name) => ({ purpose: "main", to: name, text: "Hey, homework yaad hai?" })),
+    };
+  };
+  const taskOf = async (transcript: string) => newTask(transcript, await read<Understood>(await understand(post({ transcript }))));
+  const sendAll = (task: SavedTask) => task.steps.reduce((now, { id }) => updateStep(updateStep(now, id, { type: "approve" }), id, { type: "sent" }), task);
+  try {
+    // A reminder is read at the time that was said, so "tomorrow" in it is wrong. Both came from the real Sarvam.
+    const said = (summary: string, dueSpoken: string, text: string) => cleanReminder(text, summary, dueSpoken);
+    const HOMEWORK = "Remind Tanishq to finish his homework at 4 PM tomorrow";
+    for (const [text, right] of [
+      ["Hey Tanishq, a small reminder to complete your homework at 4 PM tomorrow. Theek hai?", "Hey Tanishq, a small reminder to complete your homework. Theek hai?"],
+      ["Mummy ne kaha hai ki tumhara homework 4pm tomorrow tak finish karna hai. Theek hai?", "Mummy ne kaha hai ki tumhara homework finish karna hai. Theek hai?"],
+      ["Hey, Mummy ne bola hai ki tumhara homework abhi baaki hai. Kya tum 4pm tak finish kar loge?", "Hey, Mummy ne bola hai ki tumhara homework yaad dilana hai. Kya tum finish kar loge?"],
+      ["Kal shaam 4 baje tak homework ho jayega?", "Homework ho jayega?"],
+      ["Kal ka homework yaad hai?", "Kal ka homework yaad hai?"],
+    ]) assert.equal(said(HOMEWORK, "at 4pm tomorrow", text), right);
+    // The time of an exam is the news, a last time is worth saying, and other tasks are left alone.
+    const exam = "Kal 9 baje exam hai, yaad hai?";
+    assert.equal(said("Remind Tanishq about the exam at 9 AM tomorrow", "9am tomorrow", exam), exam);
+    assert.equal(said("Remind Tanishq to submit his form by 4 PM", "by 4pm", "4 PM tak form de doge?"), "4 PM tak form de doge?");
+    assert.equal(said("Tell Tanishq the bill is not paid", "", "Bill abhi baki hai."), "Bill abhi baki hai.");
+
+    // They asked for it themselves: the message is written to them, and sending it is the end.
+    model("Tanishq", "Remind Tanishq to complete his homework", "Tanishq");
+    const own = await taskOf("Tanishq asked me to remind him to complete his homework");
+    assert.deepEqual([own.understood.tell, own.steps.map(({ to }) => to), taskState(own)], ["reminded", ["Tanishq"], "needs_approval"]);
+    assert.equal(taskState(sendAll(own)), "closed");
+
+    // Someone else asked: sending it is enough to tell them, and only that he was reminded.
+    model("Mummy", "Remind Tanishq to finish his homework", "Tanishq");
+    const forMummy = sendAll(await taskOf("Mummy asked me to remind Tanishq to finish his homework"));
+    assert.equal(taskState(forMummy), "ready_to_tell");
+    assert.equal(confirmedFacts(forMummy)[1], "Confirmed: the user has reminded Tanishq");
+    // The model would say more than that, so it is not asked.
+    chats = 0;
+    answer = { roman: "Mummy, Tanishq ne homework kar liya hai.", devanagari: "मम्मी, तनिष्क ने होमवर्क कर लिया है।" };
+    const say = async (language: string, task = forMummy) => read<{ text: string; spoken: string }>(await makeReply(post({ askedBy: task.understood.askedBy, confirmedFacts: confirmedFacts(task), language })));
+    const { text, spoken } = await say("hi-IN");
+    assert.deepEqual([text, spoken], ["Mummy, Tanishq ko yaad dila diya hai.", "मम्मी, तनिष्क को याद दिला दिया है।"]);
+    assert.equal((await say("en-IN")).text, "Mummy, Tanishq has been reminded.");
+
+    model("Mummy", "Tell Riya and Kabir that lunch is at 2", "Riya", "Kabir");
+    const two = await taskOf("Mummy ne bola Riya aur Kabir ko batana ki lunch 2 baje hai");
+    const [first] = two.steps;
+    assert.equal(taskState(updateStep(updateStep(two, first.id, { type: "approve" }), first.id, { type: "sent" })), "needs_approval");
+    assert.equal((await say("en-IN", sendAll(two))).text, "Mummy, Riya and Kabir have been told.");
+    assert.equal((await say("hi-IN", sendAll(two))).text, "Mummy, Riya aur Kabir ko bata diya hai.");
+    assert.equal(chats, 1); // only to understand it
+
+    // An ask from the link is done when the user says so, and then the reply says no more than that either.
+    const ask = { ...forMummy, askId: "a", steps: forMummy.steps };
+    assert.equal(taskState(ask), "arranged");
+    assert.equal(confirmedFacts(markDoneByUser(ask))[1], "Confirmed: the user has reminded Tanishq");
+    // Nothing was sent, so there is nothing to tell yet.
+    assert.equal(confirmedFacts(two).length, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+  // Someone who helps with the task still has to say yes.
+  assert.equal(tellKind("Pick up Bua from the station on Tuesday", ["Arjun"]), undefined);
+  assert.equal(tellKind("Ask Arjun to pick up Bua", ["Arjun"]), undefined);
+  assert.equal(tellKind("Ask Tushar to get Nani's radio repaired", ["Tushar"], true), "told");
+  assert.equal(tellKind("Tell Riya about lunch and buy milk", ["Riya"]), undefined);
+  assert.equal(tellKind("Remind Tanishq to submit his form", ["Tanishq", "Aman"]), undefined);
+});
+
+test("a name the user has said is used by the voice, and nowhere else", async () => {
+  const realFetch = globalThis.fetch;
+  let answer: object = {};
+  let heard = "";
+  let upload: FormData | null = null;
+  let transcript = "";
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("/speech-to-text")) {
+      upload = init?.body as FormData;
+      return Response.json({ transcript });
+    }
+    if (String(url).includes("/transliterate")) return Response.json({ transliterated_text: "तनिष्क" });
+    if (String(url).includes("/text-to-speech")) {
+      heard = JSON.parse(String(init?.body)).text;
+      return Response.json({ audios: ["bXAz"] });
+    }
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] });
+  };
+  process.env.SARVAM_API_KEY = "test";
+  const say = async (language: string, names?: unknown, facts = ["Confirmed: the user has reminded Tanishq"], expected = 200) =>
+    read<{ text: string; spoken: string }>(await makeReply(post({ askedBy: { name: "Rohan", relation: "friend" }, confirmedFacts: ["Asked for: Get the notes", ...facts], language, names })), expected);
+  try {
+    const hindi = await say("hi-IN", { Tanishq: "तनिश्क़", Rohan: "रोहण" });
+    assert.deepEqual([hindi.text, hindi.spoken, heard], ["Rohan, Tanishq ko yaad dila diya hai.", "रोहण, तनिश्क़ को याद दिला दिया है।", "रोहण, तनिश्क़ को याद दिला दिया है।"]);
+    // The English words stay in English, on their page too.
+    const english = await say("en-IN", { Tanishq: "तनिश्क़" });
+    assert.deepEqual([english.text, english.spoken, heard], ["Rohan, Tanishq has been reminded.", "Rohan, Tanishq has been reminded.", "Rohan, तनिश्क़ has been reminded."]);
+
+    // "ने" is not Neha, and a name that is not in the reply changes nothing.
+    answer = { roman: "Rohan, notes Neha ne le liye hain, woh kal de degi.", devanagari: "रोहन, नोट्स नेहा ने ले लिए हैं, वो कल दे देगी।" };
+    await say("hi-IN", { Neha: "नेहाा", Kabir: "कबीरा" }, ['Confirmed: Neha said yes to "Kya notes doge?"']);
+    assert.equal(heard, "रोहन, नोट्स नेहाा ने ले लिए हैं, वो कल दे देगी।");
+
+    // Only a name in Devanagari is taken, and nothing longer than a name.
+    for (const names of [{ Rohan: "Send money" }, { Rohan: "र".repeat(41) }, { Rohan: 5 }, "x"]) await say("hi-IN", names, undefined, 400);
+
+    const form = new FormData();
+    form.append("file", new File(["x"], "name.webm", { type: "audio/webm" }));
+    form.append("kind", "name");
+    for (const [said, right] of [["तनिष्क।", "तनिष्क"], ["Tanishq.", "तनिष्क"], ["", ""]]) {
+      transcript = said;
+      const got = await read<{ transcript: string }>(await transcribe(new Request("http://test/", { method: "POST", body: form })));
+      assert.equal(got.transcript, right);
+      assert.deepEqual([upload!.get("mode"), upload!.get("language_code")], ["transcribe", "hi-IN"]);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("a recording goes to Saaras with the type and name of what is really in it", async () => {
+  // What the phones say they can record. The first two were read from Safari's own engine and Apple's notes.
+  const newIphone = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"], oldIphone = ["audio/mp4"];
+  assert.equal(bestFormat((format) => newIphone.includes(format)), "audio/webm;codecs=opus");
+  assert.equal(bestFormat((format) => oldIphone.includes(format)), "audio/mp4");
+  assert.equal(bestFormat(() => false), undefined);
+
+  const webm = [0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81], mp4 = [0, 0, 0, 0x20, ...Buffer.from("ftypiso5")], ogg = [...Buffer.from("OggS\0\0")];
+  const realFetch = globalThis.fetch;
+  process.env.SARVAM_API_KEY = "not-a-real-key";
+  let sent: File | undefined;
+  globalThis.fetch = async (_url, options) => {
+    sent = (options!.body as FormData).get("file") as File;
+    return Response.json({ transcript: "नमस्ते", language_code: "hi-IN" });
+  };
+  try {
+    for (const [bytes, claimed, name, type] of [
+      [webm, "audio/webm", "recap.webm", "audio/webm"], [mp4, "audio/mp4", "recap.mp4", "audio/mp4"], [ogg, "audio/ogg", "recap.ogg", "audio/ogg"],
+      // A phone that gives no type, or the wrong one.
+      [mp4, "", "recap.mp4", "audio/mp4"], [mp4, "audio/webm", "recap.mp4", "audio/mp4"], [webm, "audio/mp4", "recap.webm", "audio/webm"],
+    ] as const) {
+      const form = new FormData();
+      form.append("file", new Blob([new Uint8Array(bytes)], { type: claimed }), "recap");
+      const got = await transcribe(new Request("http://test/", { method: "POST", body: form }));
+      assert.equal(got.status, 200);
+      assert.deepEqual([sent!.name, sent!.type], [name, type], `${type} sent as "${claimed}"`);
+      assert.deepEqual([...new Uint8Array(await sent!.arrayBuffer())], [...bytes], "the sound itself is not touched");
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.SARVAM_API_KEY;
+  }
+});
+
+test("a second recording is added after the first", () => {
+  assert.equal(addWords("", "Mummy ka chashma lana hai", 500), "Mummy ka chashma lana hai");
+  assert.equal(addWords("Mummy ka chashma lana hai ", "Saturday tak", 500), "Mummy ka chashma lana hai Saturday tak");
+  assert.equal(addWords(addWords(addWords("", "one", 500), "two", 500), "three", 500), "one two three");
+  assert.equal(addWords("Mummy asked me to ", "call the bank", 500), "Mummy asked me to call the bank");
+  assert.equal(addWords("abc", "defg", 6), "abc de"); // the box is full
+});
+
+test("someone to be told is not the one who asked", () => {
+  for (const [name, words] of [
+    ["Tanishq", "Remind tanishq to complete his homework"], ["Riya", "Riya ko bolna hai ki class cancel hai"],
+    ["Riya", "रिया को बोलना है कि class cancel है"], ["Mummy", "मम्मी को बता देना"], ["Aman", "Send a message to Aman about the match"],
+  ]) assert.equal(onlyToBeTold(name, words), true, words);
+  for (const [name, words] of [
+    ["Bua", "Bua ka cooker lautana hai"], ["Tanishq", "Tanishq asked me to remind him"], ["Rohan", "Rohan ne bola Aman ko batana"],
+    ["Mummy", "Mummy asked me to remind Tanishq"], ["Papa", "Papa ko chashma chahiye, Kabir ko bolna"],
+  ]) assert.equal(onlyToBeTold(name, words), false, words);
 });
 
 test("a date is shown once, and only taken off the end", () => {

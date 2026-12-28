@@ -11,6 +11,13 @@ const english = LINES["en-IN"];
 const keys = Object.keys(english) as (keyof typeof english)[];
 const holes = (line: string) => (line.match(/\{\w+\}/g) ?? []).sort().join(" ");
 
+const TAP: Record<AskLanguage, RegExp> = {
+  "en-IN": /\btap\b/i, "hi-IN": /टैप/, "bn-IN": /ট্যাপ/, "gu-IN": /ટૅપ/, "kn-IN": /ಟ್ಯಾಪ್/, "ml-IN": /ടാപ്പ്/,
+  "mr-IN": /टॅप/, "od-IN": /ଟାପ୍/, "pa-IN": /ਟੈਪ/, "ta-IN": /தட்டி|தட்டுங்கள்/, "te-IN": /ట్యాప్/,
+};
+// "Press", "keep pressed" and "let go", as the lines said it before.
+const HOLD = /\bhold|let go|दबा|दाबून|छोड़|सोडा|চেপে|ছেড়ে|દબાવી|છોડી|ಒತ್ತಿ|ಬಿಡಿ|അമർത്തി|വിടുക|ଦବାଇ|ଛାଡ଼ି|ਦਬਾ|ਛੱਡ|அழுத்தி|விடுங்கள்|నొక్కి|వదిలేయండి/i;
+
 assert.equal(languages.length, 11);
 for (const language of languages) {
   for (const key of keys) {
@@ -21,6 +28,11 @@ for (const language of languages) {
     assert.ok(inScriptOf(line, language), `not in its own script: ${where}`);
     // Only our name, the placeholders and the words printed on phones and cards may be in English letters.
     if (language !== "en-IN") assert.doesNotMatch(line.replace(/\{\w+\}|Nirvah|OTP|PIN|SMS/g, ""), /[a-z]/i, `English left in ${where}`);
+  }
+  // The speak button is tapped, not held.
+  for (const key of ["whatHint", "tapToSpeak", "micListening", "micTooShort"] as const) {
+    assert.match(LINES[language][key], TAP[language], `${language} ${key} does not say tap`);
+    assert.doesNotMatch(LINES[language][key], HOLD, `${language} ${key} still says hold`);
   }
   assert.match(LINES[language].safe, /OTP.*PIN/, language);
   assert.equal(new Set(DAYS[language].split(" ")).size, 7, `${language} days`);

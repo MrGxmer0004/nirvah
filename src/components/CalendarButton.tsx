@@ -1,12 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { calendarFile } from "@/lib/reminders";
-import { Button } from "./ui";
+import { calendarFile, googleCalendarLink } from "@/lib/reminders";
+import { useLaptop } from "@/lib/useLaptop";
+import { Button, buttonStyles } from "./ui";
 
-/** Made on the phone, so nothing about the task is sent anywhere. */
+/**
+ * The file is made on the device, so nothing about the task is sent anywhere.
+ * Many laptops have no calendar app to open it, so there Google Calendar comes first. It gets the task only when tapped.
+ */
 export function CalendarButton({ name, summary, promisedAt }: { name: string; summary: string; promisedAt: string }) {
   const [saved, setSaved] = useState(false);
+  const laptop = useLaptop();
 
   function save() {
     const link = document.createElement("a");
@@ -19,7 +24,12 @@ export function CalendarButton({ name, summary, promisedAt }: { name: string; su
 
   return (
     <>
-      <Button className="px-3!" onClick={save}>Add to calendar</Button>
+      {laptop && (
+        <a className={`${buttonStyles.second} px-3!`} href={googleCalendarLink({ name, summary, promisedAt })} target="_blank" rel="noopener noreferrer">
+          Google Calendar
+        </a>
+      )}
+      <Button className={laptop ? "col-span-2 px-3!" : "px-3!"} onClick={save}>{laptop ? "Calendar file" : "Add to calendar"}</Button>
       {saved && <p role="status" className="col-span-2 text-soft">Open the file you just got, and your calendar adds it.</p>}
     </>
   );

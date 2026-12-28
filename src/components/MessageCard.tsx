@@ -1,13 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { buildSmsLink } from "@/lib/sms";
 import type { SavedStep, StepAction } from "@/lib/tasks";
+import { MessageLink } from "./MessageLink";
 import { SentQuestion } from "./SentQuestion";
 import { CopyIcon, MessageIcon, TickIcon } from "./icons";
 import { Button, Card, Tile, buttonStyles, fieldStyle } from "./ui";
 
-export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (action: StepAction) => void }) {
+export function MessageCard({ step, tells = false, onAction }: {
+  step: SavedStep;
+  /** The message only tells or reminds them, so no answer is needed. */
+  tells?: boolean;
+  onAction: (action: StepAction) => void;
+}) {
   const [editing, setEditing] = useState(false);
   // True after Send or Copy, while we wait to hear whether the user really sent it.
   const [asking, setAsking] = useState(false);
@@ -58,9 +63,7 @@ export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (ac
       {step.state === "approved" && !asking && (
         <>
           <p className="text-good">Approved. It goes out only when you press send.</p>
-          <a className={buttonStyles.main} href={buildSmsLink(step.phone, step.text)} onClick={() => setAsking(true)}>
-            <MessageIcon />Send
-          </a>
+          <MessageLink className={buttonStyles.main} phone={step.phone} text={step.text} label="Send" onClick={() => setAsking(true)} />
           <div className="grid grid-cols-2 gap-3">
             <Button onClick={() => setEditing(true)}>Edit</Button>
             <Button onClick={copy}><CopyIcon />Copy</Button>
@@ -79,7 +82,11 @@ export function MessageCard({ step, onAction }: { step: SavedStep; onAction: (ac
         />
       )}
 
-      {step.state === "sent" && (
+      {step.state === "sent" && tells && (
+        <p className="flex gap-2 rounded-box bg-good-soft px-4 py-3 text-good [&>svg]:mt-0.5"><TickIcon />Sent to {step.to}.</p>
+      )}
+
+      {step.state === "sent" && !tells && (
         <>
           <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">Asked {step.to}. Not confirmed yet.</p>
           <div className="grid grid-cols-2 gap-3">

@@ -1,12 +1,22 @@
 import { badRequest, sarvamFailed } from "@/lib/http";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
-import { buildReplyIn, type AskerReply } from "@/lib/reply";
+import { buildReplyIn, sayNames, type AskerReply } from "@/lib/reply";
 import { speak } from "@/lib/speak";
 import type { ReplyInput } from "@/lib/types";
 
 const RELATIONS = ["parent", "family", "friend", "other"];
 
-type ReplyRequest = Omit<ReplyInput, "language"> & { language: AskLanguage };
+const NAME = /^[\p{Script=Devanagari}\s]{1,40}$/u;
+
+/** names: how the voice should say someone, in Devanagari. Only the voice uses it. */
+type ReplyRequest = Omit<ReplyInput, "language"> & { language: AskLanguage; names?: Record<string, string> };
+
+function areNames(names: unknown): boolean {
+  if (names === undefined) return true;
+  if (typeof names !== "object" || names === null) return false;
+  const entries = Object.entries(names);
+  return entries.length <= 10 && entries.every(([name, said]) => name.length <= 200 && typeof said === "string" && NAME.test(said));
+}
 
 function isReplyInput(body: unknown): body is ReplyRequest {
   const input = body as ReplyRequest | null;
@@ -17,7 +27,8 @@ function isReplyInput(body: unknown): body is ReplyRequest {
     Object.hasOwn(LANGUAGE_NAMES, input.language) &&
     Array.isArray(input.confirmedFacts) &&
     input.confirmedFacts.length <= 10 &&
-    input.confirmedFacts.every((fact) => typeof fact === "string" && fact.length <= 2000)
+    input.confirmedFacts.every((fact) => typeof fact === "string" && fact.length <= 2000) &&
+    areNames(input.names)
   );
 }
 
@@ -34,10 +45,15 @@ export async function POST(request: Request) {
   } catch (error) {
     return sarvamFailed(error);
   }
+  // A reply that could not be translated is still in English.
+  const language = reply.translated ? body.language : "en-IN";
+  const aloud = await sayNames(reply.spoken, body.askedBy.name, body.names ?? {}, language);
+  // Their page shows the Hindi reply in the letters that are spoken. In other languages it keeps the name as it was.
+  const spoken = language === "hi-IN" ? aloud : reply.spoken;
   // The words are useful without the voice, so a failed voice is not a failed reply.
-  const audioBase64 = await speak(reply.spoken, body.language).catch((error) => {
+  const audioBase64 = await speak(aloud, body.language).catch((error) => {
     console.error("Voice failed.", error);
     return null;
   });
-  return Response.json({ text: reply.text, spoken: reply.spoken, original: reply.original, translated: reply.translated, audioBase64 });
+  return Response.json({ text: reply.text, spoken, original: reply.original, translated: reply.translated, audioBase64 });
 }
