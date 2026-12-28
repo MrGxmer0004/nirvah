@@ -15,7 +15,7 @@ const LATER = "2026-12-28T17:45:00.000Z";
 const FAR = "2027-01-10T12:30:00.000Z";
 const task = (promisedAt: string): Reminder => ({ name: "Mummy", summary: "Send the form", promisedAt, mood: "surprise" });
 
-Object.assign(process.env, { VERCEL_ENV: "production", CRON_SECRET: "test-secret", QSTASH_TOKEN: "test-token", QSTASH_URL: "https://qstash.test/" });
+Object.assign(process.env, { VERCEL_ENV: "production", CRON_SECRET: "test-secret", QSTASH_TOKEN: 'QSTASH_TOKEN="test-token"', QSTASH_URL: ' "https://qstash.test/" ' });
 let now = Date.parse("2026-12-28T17:00:00Z");
 Date.now = () => now;
 
@@ -33,6 +33,7 @@ async function main() {
   await turnOnReminder(PHONE_KEY, ADDRESS, "one", task(TODAY));
   assert.equal(timers.length, 1);
   assert.equal(timers[0].url, "https://qstash.test/v2/publish/https://nirvah-eight.vercel.app/api/jobs/on-time");
+  assert.equal(timers[0].headers.Authorization, "Bearer test-token", "also when the whole line was pasted");
   assert.equal(timers[0].headers["Upstash-Not-Before"], String(Date.parse(TODAY) / 1000));
   assert.deepEqual(JSON.parse(timers[0].body), { phone: PHONE, id: "one", at: TODAY });
   assert.doesNotMatch(JSON.stringify(timers), /Mummy|form|fcm|test-secret/);

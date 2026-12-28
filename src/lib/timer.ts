@@ -27,23 +27,28 @@ export function isOurs(body: string, signature: string | null): boolean {
   return ours.length > 0 && ours.length === given.length && timingSafeEqual(ours, given);
 }
 
+/** The value alone, when the whole line QSTASH_TOKEN="..." was copied from the console. */
+const setting = (name: "QSTASH_URL" | "QSTASH_TOKEN") =>
+  (process.env[name] ?? "").trim().replace(new RegExp(`^(export )?${name}\\s*=\\s*`), "").replace(/^["']|["']$/g, "").trim();
+
 /** False when timers are not set up. Only the live site sets any, because every timer rings there. */
 export async function bookAlert(timer: Timer): Promise<boolean> {
-  const { QSTASH_TOKEN, QSTASH_URL, VERCEL_ENV } = process.env;
+  const [url, token] = [setting("QSTASH_URL") || EUROPE, setting("QSTASH_TOKEN")];
   const body = JSON.stringify(timer);
   const signature = signatureOf(body);
-  if (VERCEL_ENV !== "production") return false;
-  if (!QSTASH_TOKEN || !signature) {
+  if (process.env.VERCEL_ENV !== "production") return false;
+  if (!token || !signature) {
     console.error("Alerts at the exact time are not set up: QSTASH_TOKEN or CRON_SECRET is missing.");
     return false;
   }
-  const failed = new StoreError("The alert could not be set. Try again.", 502);
+  // The number says what to fix: 401 is a wrong token, 404 a wrong address or region.
+  const failed = (why: string) => new StoreError(`The alert could not be set (${why}). Try again.`, 502);
   let response: Response;
   try {
-    response = await fetch(`${(QSTASH_URL || EUROPE).replace(/\/+$/, "")}/v2/publish/${APP_URL}${PATH}`, {
+    response = await fetch(`${url.replace(/\/+$/, "")}/v2/publish/${APP_URL}${PATH}`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${QSTASH_TOKEN}`,
+        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
         "Upstash-Not-Before": String(Math.floor(Date.parse(timer.at) / 1000)),
         "Upstash-Forward-X-Nirvah-Signature": signature,
@@ -53,11 +58,11 @@ export async function bookAlert(timer: Timer): Promise<boolean> {
     });
   } catch {
     console.error("QStash did not answer.");
-    throw failed;
+    throw failed("no answer");
   }
   if (!response.ok) {
     console.error(`QStash did not set a timer: ${response.status}`);
-    throw failed;
+    throw failed(String(response.status));
   }
   return true;
 }
