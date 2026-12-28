@@ -156,7 +156,7 @@ npm run dev
 
 Open http://localhost:3000 and allow the microphone when the browser asks. You can also type.
 
-To run the 46 test requests, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable.
+To run the 46 test requests, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable. "Call for me", where an AI assistant phones a service person, needs its own settings, which are listed in [`.env.example`](.env.example). Without them its button stays hidden. We have not made a real call from the app yet.
 
 Reminders need three more keys. `node scripts/make-keys.mjs` makes them and adds them to `.env.local`. Add the same three in Vercel: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`.
 
