@@ -50,6 +50,7 @@ async function main() {
       assert.ok(line.includes("Mummy") && !line.includes("{"), `${language}: ${line}`);
     }
 
+    assert.equal(text.known("Nirvah has made its 10 calls for today. Try again tomorrow."), lines.callTenToday);
     // Nothing in English slips through, and nothing is left without words.
     const unknown = text.problem(new Error("Sarvam sent no audio."));
     if (language !== "en-IN") assert.equal(unknown, lines.failed);
@@ -80,6 +81,7 @@ async function main() {
   const written: LineKey[] = [
     "reasonSaid", "reasonQuiet", "reasonLast", "reasonChange", "reasonFits", "timePassed", "alertsIphone", "alertsBrowser", "alertsNotSetUp",
     "alertsOff", "alertsPhone", "threeToday", "notReached", "photoType", "photoBroken", "photoTooBig", "photoUnread", "tooManyAsks", "askGone", "pageGone", "ourSide",
+    "writeOwner", "writeContact", "writePhone", "writeTask", "writeArea", "writeTime", "writeMax", "callNotSetUp", "callOnlyAgreed", "callHours", "callNotStarted", "callPrivate",
   ];
   for (const key of written) assert.ok(code.includes(EN[key].replace(ending, "")), `Nothing says "${EN[key]}" any more. Change it in words/ too.`);
 

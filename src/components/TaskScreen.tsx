@@ -8,6 +8,7 @@ import { changeTask, openTask } from "@/lib/taskStore";
 import { useHelpAnswers } from "@/lib/useHelpAnswers";
 import { canGetLink, closeTask, markDoneByUser, mustCheckFirst, replyForPage, taskState, topicOf, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
 import { CalendarButton } from "./CalendarButton";
+import { CallForMe } from "./CallForMe";
 import { ArrowLeftIcon, ClockIcon, TickIcon } from "./icons";
 import { EditMessage, MessageCard } from "./MessageCard";
 import { RemindMe } from "./RemindMe";
@@ -76,7 +77,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
       <Screen buttons={<Button look="main" onClick={() => openTask("")}><ArrowLeftIcon />{t("allTasks")}</Button>}>
         <Card className="flex flex-col gap-3 text-center">
           <BigTick />
-          <h1 className={titleStyle}>{task.tellMe === false ? t("done") : t("doneKnows", { name })}</h1>
+          <h1 className={titleStyle}>{task.tellMe === false ? t("done") : t(task.call?.result?.outcome === "yes" && !task.doneByUser ? "nameKnows" : "doneKnows", { name })}</h1>
           <p className="break-words text-soft">{topicOf(task)}</p>
         </Card>
       </Screen>
@@ -88,6 +89,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
   if (state === "ready_to_tell") {
     return (
       <>
+        {task.call && <CallForMe task={task} />}
         <TellScreen
           task={task}
           telling={working}
@@ -154,6 +156,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
           onAction={(action) => changeTask(task.id, (current) => updateStep(current, step.id, action))}
         />
       ))}
+      <CallForMe task={task} />
       {task.promisedAt && !task.understood.sensitive && <RemindMe task={task} />}
       {task.steps.length === 0 && !adding && (
         <>

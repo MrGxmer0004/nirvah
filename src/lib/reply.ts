@@ -72,7 +72,11 @@ function nameToSpeak(name: string): string | null {
   return spelled ? spelled + (ji ? " जी" : "") : null;
 }
 
-const ROMAN_WORDS = Object.fromEntries(Object.entries(FAMILY_NAMES).map(([roman, word]) => [word.normalize("NFC"), roman]));
+// By sound alone, "मंगलवार" would come back from the model as "मंगलवर".
+const WEEKDAYS: Record<string, string> = {
+  Somvaar: "सोमवार", Mangalvaar: "मंगलवार", Budhvaar: "बुधवार", Guruvaar: "गुरुवार", Shukravaar: "शुक्रवार", Shanivaar: "शनिवार", Ravivaar: "रविवार",
+};
+const ROMAN_WORDS = Object.fromEntries(Object.entries({ ...FAMILY_NAMES, ...WEEKDAYS }).map(([roman, word]) => [word.normalize("NFC"), roman]));
 const letters = (from: string, to: string) => {
   const sounds = to.split(" ");
   return Object.fromEntries(from.split(" ").map((letter, i) => [letter, sounds[i]]));
@@ -215,7 +219,7 @@ function systemPrompt(input: ReplyInput): string {
 Return only JSON: {${KEYS[language].map((key) => `"${key}": string`).join(", ")}}.
 
 Rules:
-- ${language === "hi-IN" ? `"roman" is the reply in simple spoken Hinglish in Roman letters. Common words such as dawai, notes and Saturday are fine.\n- "devanagari" is exactly the same sentence, word for word, written in Devanagari letters. Every name (also the first one, with Mr or Mrs) and every English word is spelled by its sound, never translated. No Roman letters are left.` : "Write only in simple, natural English. The lines may be in Hindi: put their meaning into English, and use no Hindi words except names. Name the thing every time: never write it, them, this or that. Use plain words and no idioms."}
+- ${language === "hi-IN" ? `"roman" is the reply in simple spoken Hinglish in Roman letters. Common words such as dawai, notes and Saturday are fine. A price is "₹200 mein", never "for ₹200".\n- "devanagari" is exactly the same sentence, word for word, written in Devanagari letters. Every name (also the first one, with Mr or Mrs) and every English word is spelled by its sound, never translated. No Roman letters are left.` : "Write only in simple, natural English. The lines may be in Hindi: put their meaning into English, and use no Hindi words except names. Name the thing every time: never write it, them, this or that. Use plain words and no idioms."}
 - ${language === "hi-IN" ? '"roman" starts' : "Start"} with their name: "${askedBy.name}, ...".
 - One or two short sentences, at most 160 characters. Say who does what, and when if it is known. Then stop: no reassurance or filler after it.
 - You are speaking to ${askedBy.name}. After the first word, never say "${askedBy.name}" again: their things are ${yours(input)}, or leave the owner out.
@@ -262,6 +266,7 @@ function brokenRule(text: string, input: ReplyInput): string | null {
   const words = text.replaceAll(askedBy.name, "");
   if (!text.toLowerCase().startsWith(askedBy.name.toLowerCase())) return "it does not start with their name";
   if (text.split(askedBy.name).length > 2) return "it talks about the person instead of to them";
+  if (language === "hi-IN" && /\bfor\b/i.test(words)) return 'it uses the English word "for". A price is "₹200 mein"';
   if (language === "hi-IN" && DEVANAGARI.test(words)) return "it is not all in Roman letters";
   if (language === "en-IN" && (HINDI.test(words) || DEVANAGARI.test(words))) return "it is not in English";
   return null;
