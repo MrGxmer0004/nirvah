@@ -9,6 +9,8 @@ const TIMEOUT_MS = 15_000;
 const PRETEND_MS = 8_000;
 const FIRST_HOUR = 9;
 const LAST_HOUR = 20; // 8 PM, India time
+// One test call to our own phone on the night of 28 December. After this moment the hours count again.
+const TEST_UNTIL = Date.parse("2026-12-29T01:00:00+05:30");
 
 /** The names of the agent's variables in Sarvam. They must be the same as in the agent itself. */
 const agentVariables = (request: CallRequest) => ({
@@ -55,7 +57,7 @@ export function checkMayCall({ phone }: CallRequest): void {
     throw new StoreError("This is a test version. Nirvah can only call numbers that agreed to take part.", 403);
   }
   const hour = Number(toIndia(Date.now()).slice(11, 13));
-  if (hour < FIRST_HOUR || hour >= LAST_HOUR) throw new StoreError("Nirvah only calls people between 9 AM and 8 PM.", 403);
+  if (Date.now() >= TEST_UNTIL && (hour < FIRST_HOUR || hour >= LAST_HOUR)) throw new StoreError("Nirvah only calls people between 9 AM and 8 PM.", 403);
 }
 
 /**
