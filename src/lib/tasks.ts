@@ -2,11 +2,25 @@ import type { AskLanguage } from "./asks";
 import type { ReminderTask } from "./reminders";
 import type { OwnerAsk } from "./store";
 import type { DraftStep, Understood } from "./types";
+import { isAgreed, isPrivate, type CallResult, type CallStatus } from "./calls";
 
 export type StepState = "draft" | "approved" | "sent" | "confirmed" | "declined";
 export type TaskState = "needs_approval" | "waiting" | "stuck" | "arranged" | "ready_to_tell" | "closed";
 
 export interface SavedStep extends DraftStep { id: string; phone: string; state: StepState }
+
+/** The last "Call for me" of a task. Like the numbers on message cards, it stays in this browser. */
+export interface TaskCall {
+  id: string;
+  contactName: string;
+  phone: string;
+  maxPrice: number;
+  startedAt: string;
+  status: CallStatus;
+  result: CallResult | null;
+  // What the call was about, for the confirmed step and for "Call again".
+  asked: { task: string; area: string; preferredTime: string };
+}
 
 export interface SavedTask {
   id: string;
@@ -27,6 +41,7 @@ export interface SavedTask {
   tellMe?: boolean;           // false when the asker did not tick "Tell me when it's done"
   askLanguage?: AskLanguage;
   checked?: boolean;          // the user called, and a sensitive ask really came from them
+  call?: TaskCall;
 }
 
 export const STORAGE_KEY = "nirvah.tasks.v1";
@@ -167,4 +182,33 @@ export function confirmedFacts(task: SavedTask): string[] {
       .filter((step) => step.state === "confirmed")
       .map((step) => `Confirmed: ${step.to} said yes to "${step.text}"`),
   ];
+}
+
+/** "Call for me" is only for work that is still open, and never for a secret, a payment or passing on a message. */
+export function canCall(task: SavedTask): boolean {
+  const { sensitive, tell, summary } = task.understood;
+  if (sensitive || tell || isPrivate(`${summary} ${task.transcript}`)) return false;
+  return !["ready_to_tell", "closed"].includes(taskState(task));
+}
+
+/**
+ * Keeps how a call went. A clear yes becomes a confirmed step: they agreed to come, and nothing says that it is done.
+ * Only the first result of the call the task is waiting for changes anything.
+ */
+export function addCallResult(task: SavedTask, call: TaskCall): SavedTask {
+  if (task.call?.id !== call.id || task.call.status !== "calling" || call.status === "calling") return task;
+  const changed = { ...task, call };
+  if (task.closedAt || task.doneByUser || call.status !== "finished" || !call.result || !isAgreed(call.result, call.maxPrice)) return changed;
+  const agreed = {
+    to: call.contactName,
+    phone: call.phone,
+    text: `${call.asked.task}, ${call.result.agreedTime}, ${call.result.price}`,
+    state: "confirmed" as const,
+  };
+  const waiting = task.steps.findIndex(({ to, state }) => (state === "draft" || state === "approved") && sameName(to, call.contactName));
+  const steps = waiting < 0
+    ? [...task.steps, { id: call.id, purpose: "main" as const, ...agreed }]
+    : task.steps.map((step, i) => (i === waiting ? { ...step, ...agreed } : step));
+  // A reply made before does not know about this yet.
+  return { ...changed, steps, replyText: null, replySpoken: null };
 }
