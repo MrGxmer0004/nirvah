@@ -32,7 +32,9 @@ interface Result {
 
 const AT_ONCE = 3;
 const COLUMNS = ["request", "asker", "relation", "date", "blocker", "recipients"];
-const LAST_RUN = join(process.cwd(), "evals", "last-run.json");
+// A run with one other model, set in CHAT_MODEL, is saved in its own file.
+const MODEL = process.env.CHAT_MODEL ? `-${process.env.CHAT_MODEL}` : "";
+const LAST_RUN = join(process.cwd(), "evals", `last-run${MODEL}.json`);
 
 const plain = (s: string | null | undefined) =>
   (s ?? "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();

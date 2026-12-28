@@ -20,6 +20,8 @@ interface Expected {
 }
 interface AskTest { id: string; from: Asker; text: string; expected: Expected }
 
+// A run with one other model, set in CHAT_MODEL, is saved in its own file.
+const MODEL = process.env.CHAT_MODEL ? `-${process.env.CHAT_MODEL}` : "";
 const COLUMNS = ["request", "asker", "date", "recipients", "summary", "message", "time"];
 const { now, owner, asks } = JSON.parse(readFileSync(join(process.cwd(), "evals", "asks.json"), "utf8")) as { now: string; owner: string; asks: AskTest[] };
 
@@ -99,7 +101,7 @@ async function main() {
     }
   }
   console.log(`\nPassed: ${results.filter((r) => r.pass).length}/${results.length}`);
-  if (!ids.length) writeFileSync(join(process.cwd(), "evals", "last-asks-run.json"), JSON.stringify(results, null, 2) + "\n");
+  if (!ids.length) writeFileSync(join(process.cwd(), "evals", `last-asks-run${MODEL}.json`), JSON.stringify(results, null, 2) + "\n");
 }
 
 main().catch((error) => {

@@ -62,7 +62,7 @@ People can also ask you directly. Share your own link, and they write or say wha
 * **Replies in their language.** The person who asked gets a voice note in any of 11 languages. If the voice says a name wrong, you say it once and Nirvah remembers.
 * **Claims only what it knows.** If you reminded Rohan, the reply says you reminded Rohan. It never says Rohan has done it.
 
-## Six Sarvam products, each with a job
+## Seven Sarvam products, each with a job
 
 Nirvah uses no other AI provider. Speech to text, language understanding, photo reading, translation, text to speech and the last check on a reply all run on Sarvam.
 
@@ -74,8 +74,11 @@ Nirvah uses no other AI provider. Speech to text, language understanding, photo 
 | **Mayura** | Puts the reply into nine more Indian languages | Its modern colloquial mode reads like everyday speech. Our code checks that every name and number survived, and keeps the English reply if one did not. | [`translate.ts`](src/lib/translate.ts) |
 | **Bulbul v4 Flash** | Speaks the reply | It has a voice for each of the 11 languages. For Hindi, we listened to four voices and picked Simran, which sounded the warmest and most natural. | [`speak.ts`](src/lib/speak.ts) |
 | **Prism** | Checks a reply about a helper before you see it | It answers one question with a probability: does the reply say something is done when the helper has only agreed? If so, Nirvah writes it again, or uses a safe sentence. | [`checkReply.ts`](src/lib/checkReply.ts) |
+| **Token Factory** | Steps in when Sarvam 105B is slow or down | It has open models at the same address and with the same key. If 105B gives no usable answer, Nirvah asks GLM-5.3 Flash once, and our code checks that answer in the same way. | [`sarvam.ts`](src/lib/sarvam.ts) |
 
 Prism was right on all 11 helper replies in our small test, which we also used to choose its limits. It doesn't check tasks you did alone, because there it flagged some honest replies. If Prism is slow, the reply goes ahead after our own rules have checked it. Every score is in [`prism-results.md`](evals/prism-results.md).
+
+The backup model did as well as 105B in our tests on 28 December. Both passed all 15 requests from the user, and both passed 14 of 15 asks sent through the link. The one ask that failed with the backup got no answer because of a connection error.
 
 **Here is what came back in a spoken run on the live app on 26 December.** The speaker was a computer voice.
 
@@ -126,7 +129,7 @@ flowchart LR
     E -- No --> F[Show an error, a draft you can edit, or a safe sentence]
 ```
 
-* **Tested on 15 requests from the user and 15 asks sent through the link.** In the last runs, 15 of 15 and 12 of 15 passed every check. They cover family, friends, missing details and messages with no request in them. See [`last-run.json`](evals/last-run.json) and [`last-asks-run.json`](evals/last-asks-run.json).
+* **Tested on 15 requests from the user and 15 asks sent through the link.** In the last runs, 15 of 15 and 14 of 15 passed every check. They cover family, friends, missing details and messages with no request in them. See [`last-run.json`](evals/last-run.json) and [`last-asks-run.json`](evals/last-asks-run.json).
 * **No invented people.** A helper nobody mentioned is dropped. If you never said who asked, Nirvah asks you.
 * **No false promises.** The reply is written only from what someone has confirmed.
 * **Tried by someone new.** A teammate's brother used it without help on 27 December. He found the voice problem listed below.

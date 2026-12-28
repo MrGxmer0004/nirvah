@@ -28,19 +28,19 @@
         "name": "Mummy",
         "relation": "parent"
       },
-      "summary": "Get Mummy's BP medicine from the medical shop by Saturday",
+      "summary": "Get Mummy's BP medicine before Saturday",
       "dueSpoken": "Saturday tak",
       "blocker": "Papa is out of town",
       "steps": [
         {
           "purpose": "main",
           "to": "Medical shop",
-          "text": "Namaste, Mummy ki BP ki dawai chahiye. Kya Saturday tak ready kar doge?"
+          "text": "Mummy ki BP ki dawai chahiye. Kya Saturday tak ready kar doge?"
         },
         {
           "purpose": "clear_blocker",
           "to": "Riya",
-          "text": "Papa bahar hain aur Mummy ki BP ki dawai Saturday tak khatam ho jayegi. Kya medical se le aaogi?"
+          "text": "Papa bahar hain. Kya Saturday tak medical se Mummy ki BP ki dawai le aaogi?"
         }
       ]
     },
@@ -81,7 +81,7 @@
         {
           "purpose": "clear_blocker",
           "to": "Kabir",
-          "text": "Dadi ka chashma dukaan se Sunday ko lana hai. Main hostel mein hoon. Kya Sunday se pehle mujhe lauta doge?"
+          "text": "Dadi ka chashma dukaan se Sunday ko lana hai. Kya tum le aaoge?"
         }
       ]
     },
@@ -122,7 +122,7 @@
         {
           "purpose": "clear_blocker",
           "to": "Simran",
-          "text": "Papa ko gaadi ki RC ki photo chahiye parso tak. Kya tumhare paas RC hai? Agar haan, toh mujhe bhej do taaki main Papa ko de sakun."
+          "text": "Papa ko RC ki photo chahiye parso tak. Kya tumhare paas jo RC hai, uski photo bhej dogi?"
         }
       ]
     },
@@ -163,7 +163,7 @@
         {
           "purpose": "clear_blocker",
           "to": "Arjun",
-          "text": "Bua ko Tuesday ko station se le aana hai. Meri us din exam hai. Kya tum Bua ko le aaoge?"
+          "text": "Us din mera exam hai, toh kya Bua ko station se le aane ka kaam tum handle kar loge?"
         }
       ]
     },
@@ -199,7 +199,7 @@
       },
       "summary": "Get Rohan's notes back on Monday",
       "dueSpoken": "Monday ko",
-      "blocker": "Aman has the notes",
+      "blocker": "notes are with Aman",
       "steps": [
         {
           "purpose": "clear_blocker",
@@ -240,12 +240,12 @@
       },
       "summary": "Return Ishaan's charger by Friday",
       "dueSpoken": "Friday tak",
-      "blocker": "Dev has the charger and hasn't returned it",
+      "blocker": "Dev has the charger",
       "steps": [
         {
           "purpose": "clear_blocker",
           "to": "Dev",
-          "text": "Hey, Ishaan ka charger tumhare paas hai. Kya Friday tak mujhe de doge?"
+          "text": "Ishaan ka charger tumhare paas hai. Kya Friday tak mujhe de doge taaki main usko wapas kar sakun?"
         }
       ]
     },
@@ -281,7 +281,7 @@
       },
       "summary": "Send trip photos to Tanya by Thursday",
       "dueSpoken": "by Thursday",
-      "blocker": "You don't have the photos, they are on Zoya's phone",
+      "blocker": "You don't have the photos, they're on Zoya's phone",
       "steps": [
         {
           "purpose": "clear_blocker",
@@ -327,7 +327,7 @@
         {
           "purpose": "main",
           "to": "Neha",
-          "text": "Papa ne bola hai ki bijli ka meter reading bhej do. Kal tak bhej dogi?"
+          "text": "Papa ne bola hai ki kal tak bijli ka meter reading bhej do. Theek hai?"
         }
       ]
     },
@@ -361,14 +361,14 @@
         "name": "Maasi",
         "relation": "family"
       },
-      "summary": "Tell Pooja to come to Maasi's house for lunch on Sunday",
+      "summary": "Tell Pooja to come for lunch on Sunday",
       "dueSpoken": "Sunday ko",
       "blocker": null,
       "steps": [
         {
           "purpose": "main",
           "to": "Pooja",
-          "text": "Maasi ne bola hai ki Sunday ko lunch pe unke ghar aa jao. Theek hai?"
+          "text": "Maasi ne Sunday ko lunch pe unke ghar aane ko bola hai. Theek hai?"
         }
       ],
       "tell": "told"
@@ -548,7 +548,7 @@
         {
           "purpose": "main",
           "to": "Manish",
-          "text": "Chachi ne kaha hai ki unke documents wapas de do. Kya de doge?"
+          "text": "Chachi ne bola hai ki unke documents tumhare paas hain. Kya unhe wapas de doge?"
         }
       ]
     },
