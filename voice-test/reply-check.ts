@@ -16,7 +16,8 @@ let prompts: string[] = [];
 /** The model gives these answers in turn, and then repeats the last one. */
 async function reply(askedBy: Asker, topic: string, fact: string, answers: object[], language: LanguageCode = "hi-IN") {
   prompts = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = async (url, options) => {
+    if (String(url).endsWith("/v2/systemone")) return Response.json({ answers: {} }); // Prism has its own test
     prompts.push(String(options?.body));
     const content = JSON.stringify(answers[Math.min(prompts.length, answers.length) - 1]);
     return Response.json({ choices: [{ finish_reason: "stop", message: { content } }] });
