@@ -6,6 +6,8 @@ You say the request once. Nirvah works out the task and what is in the way, writ
 
 Sarvam Year End Hackathon, track: Stop Procrastinating
 
+[Open the live app](https://nirvah-eight.vercel.app) | [Watch the full demo](https://drive.google.com/file/d/1CGPJ_X_jPlhgLPzE1QVKQtNPLxwTYXbr/view?usp=sharing)
+
 ![Four screens from the live app: the spoken request as text, the task it found, the message to approve, and the voice reply for Mummy](docs/how-it-works.png)
 
 These are the app's screens on 27 December, with real answers from Sarvam. For this run the request was typed in. On a phone that can share files, the last screen also has **Send voice note**.
@@ -15,6 +17,7 @@ These are the app's screens on 27 December, with real answers from Sarvam. For t
 | | |
 |---|---|
 | Live app | [nirvah-eight.vercel.app](https://nirvah-eight.vercel.app) |
+| Full demo, 6 min 30 s | [Video on Google Drive](https://drive.google.com/file/d/1CGPJ_X_jPlhgLPzE1QVKQtNPLxwTYXbr/view?usp=sharing) |
 | 15 second demo | [Video on Google Drive](https://drive.google.com/file/d/1y6IyhbsjnoTHQjZ6lwpWULzxX8at_sZj/view?usp=sharing) |
 | Source code | [github.com/MrGxmer0004/nirvah](https://github.com/MrGxmer0004/nirvah) |
 | How each Sarvam product is used | [Table with links to the code](#eleven-sarvam-products-each-with-a-job) |
