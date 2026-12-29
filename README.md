@@ -1,12 +1,12 @@
 # Nirvah
 
+[Open the live app](https://nirvah-eight.vercel.app) | **[Watch the full demo](https://drive.google.com/file/d/1CGPJ_X_jPlhgLPzE1QVKQtNPLxwTYXbr/view?usp=sharing)**
+
 **A voice agent that helps you finish what family and friends ask you to do, and tells them when it's done. Built on Sarvam AI.**
 
 You say the request once. Nirvah works out the task and what is in the way, writes the messages that get it done, and tells the person who asked in a spoken reply, in any of 11 languages.
 
 Sarvam Year End Hackathon, track: Stop Procrastinating
-
-[Open the live app](https://nirvah-eight.vercel.app) | [Watch the full demo](https://drive.google.com/file/d/1CGPJ_X_jPlhgLPzE1QVKQtNPLxwTYXbr/view?usp=sharing)
 
 ![Four screens from the live app: the spoken request as text, the task it found, the message to approve, and the voice reply for Mummy](docs/how-it-works.png)
 
