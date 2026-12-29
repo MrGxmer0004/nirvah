@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { post } from "@/lib/api";
 import { askerText } from "@/lib/askerText";
 import { forgetSent, phoneSecret, rememberSent, useSent } from "@/lib/askerMemory";
@@ -86,6 +87,8 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
       goTo(field);
     };
     if (!text.trim()) return missing("ask", words.needText);
+    // The question is asked only now, when the words name no time. It has to be on the screen before we can go to it.
+    if (suggestedAt === undefined) flushSync(() => setChoosing(true));
     if (suggestedAt === undefined) return missing(when === "pickDay" ? "day" : "when", words.needWhen);
     if (passed) return missing(when === "pickDay" ? "day" : "when", words.dayPassed);
     if (!name.trim()) return missing("name", words.needName);
@@ -153,6 +156,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
           {...marked("ask")}
           onChange={(event) => {
             setText(event.target.value);
+            setChoosing(false);
             setNow(Date.now());
             setProblem(null);
           }}
@@ -165,13 +169,14 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
           onProblem={(message) => setProblem(message ? { field: "mic", text: message } : null)}
           onText={(spoken) => {
             setText((typed) => addWords(typed, spoken, MAX_TEXT));
+            setChoosing(false);
             setNow(Date.now());
             setProblem(null);
           }}
         />
         {at("mic") && <Problem>{at("mic")}</Problem>}
 
-        <div className="mt-2 flex flex-col gap-3 border-t border-line pt-5">
+        {(found || choosing || when) && <div className="mt-2 flex flex-col gap-3 border-t border-line pt-5">
           {found ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="flex gap-2 font-medium [&>svg]:mt-0.5" role="status"><ClockIcon />{words.by(dayAndTime(found))}</p>
@@ -203,7 +208,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
           {when && chosen.at && !chosen.passed && (
             <p className="flex gap-2 text-soft [&>svg]:mt-0.5" role="status"><ClockIcon />{words.by(dayAndTime(chosen.at))}</p>
           )}
-        </div>
+        </div>}
       </Card>
 
       <Card className="flex flex-col gap-6">
