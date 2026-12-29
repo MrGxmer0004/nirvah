@@ -198,6 +198,34 @@ flowchart LR
 * **Copied voices.** You have to read a new random sentence and agree before your voice is copied. The copy can only say a reply that Nirvah wrote, and never one about a password or a payment.
 * **Unwanted calls.** Real calls need the passcode, and after 10 wrong tries from one connection, no passcode works there for the rest of the day.
 
+## Cost, use and rollout
+
+### What it costs to run
+
+These are estimates from Sarvam's [API](https://www.sarvam.ai/api-pricing) and [Voice Agents](https://www.sarvam.ai/products/voice-agents/pricing) pay as you go prices on 30 December 2026, before GST. They assume short requests and replies.
+
+| What | Estimate |
+|---|---|
+| One task: a 15 second request, a message and a voice reply | About ₹0.70 |
+| A photo instead of speech | ₹0.50 a page |
+| One person with 20 tasks a month | About ₹14 a month |
+| 1,000 people with 20 tasks each | About ₹14,000 a month |
+| A 2 minute "Call for me" | ₹7.80, plus ₹59 a month for the number |
+
+"Find out how" isn't included, because we found no published price for it. Hosting runs on free plans today and will cost extra as Nirvah grows.
+
+### Where it works
+
+Nirvah works on any phone or computer with a modern browser and internet, in 11 languages. The person who asks needs no app or login. If they don't use the internet, they can ask on a normal phone call and you tell Nirvah afterwards. Calls go only to Indian mobile numbers.
+
+### How we'd get people to use it
+
+1. Start with 10 hostel students and their families for two weeks. They live away from home and get these requests on calls.
+2. Measure how many requests get finished, and how many askers get told.
+3. Fix what stops them, then open it to one full hostel.
+4. Let the links spread it. Every ask link and helper link shows Nirvah to someone new.
+5. Keep tasks free, and charge a small fee for calls, which cost the most.
+
 ## Run it yourself
 
 You need Node.js 20.9 or newer and a Sarvam API key.
