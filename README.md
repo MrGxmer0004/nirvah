@@ -66,11 +66,11 @@ People can also ask you directly. Share your own link, and they write or say wha
 * **Replies in their language.** The person who asked gets a voice note in any of 11 languages. If the voice says a name wrong, you say it once and Nirvah remembers.
 * **Claims only what it knows.** If you reminded Rohan, the reply says you reminded Rohan. It never says Rohan has done it.
 
-**New, still being tested: Call for me.** Some tasks need a plumber or a shop, and nobody likes making that call. You say what you need, when, and the most you'd pay. A Sarvam voice agent then phones them, says that it is an AI assistant, and asks about the time and the price. It never agrees to more than your limit, never pays, and never shares your full address. If the answer isn't clear, you decide. The button is on the live site, but it only rings numbers that agreed to take part, and Sarvam may record the call. We haven't made a real call from the app yet.
+**New, a test version: Call for me.** Some tasks need a plumber or a shop, and nobody likes making that call. You say what you need, when, and the most you'd pay. A Sarvam voice agent then phones them, says that it is an AI assistant, and asks about the time and the price. It never agrees to more than your limit, never pays, and never shares your full address. If the answer isn't clear, you decide. The button is on the live site, but it only rings numbers that agreed to take part, and Sarvam may record the call. The live app made its first real call on 29 December, to a teammate's phone. The agent said that it is an AI assistant and that the call is recorded, and the answer came back into the task.
 
-## Seven Sarvam products, each with a job
+## Eight Sarvam products, each with a job
 
-Nirvah uses no other AI provider. Speech to text, language understanding, photo reading, translation, text to speech and the last check on a reply all run on Sarvam.
+Nirvah uses no other AI provider. Speech to text, language understanding, photo reading, translation, text to speech, phone calls and the last check on a reply all run on Sarvam.
 
 | Sarvam product | Job in Nirvah | Why it fits | Code |
 |---|---|---|---|
@@ -81,6 +81,7 @@ Nirvah uses no other AI provider. Speech to text, language understanding, photo 
 | **Bulbul v4 Flash** | Speaks the reply | It has a voice for each of the 11 languages. For Hindi, we listened to four voices and picked Simran, which sounded the warmest and most natural. | [`speak.ts`](src/lib/speak.ts) |
 | **Prism** | Checks a reply about a helper before you see it | It answers one question with a probability: does the reply say something is done when the helper has only agreed? If so, Nirvah writes it again, or uses a safe sentence. | [`checkReply.ts`](src/lib/checkReply.ts) |
 | **Token Factory** | Steps in when Sarvam 105B is slow or down | It has open models at the same address and with the same key. If 105B gives no usable answer, Nirvah asks GLM-5.3 Flash once, and our code checks that answer in the same way. | [`sarvam.ts`](src/lib/sarvam.ts) |
+| **Voice Agents** | Phones a plumber or a shop and asks about time and price | One agent speaks and listens in a real phone call and gives the answer back as fields. Our code then checks them: a yes needs a clear time and one clear price within your limit. | [`caller.ts`](src/lib/caller.ts) |
 
 Prism was right on all 11 helper replies in our small test, which we also used to choose its limits. It doesn't check tasks you did alone, because there it flagged some honest replies. If Prism is slow, the reply goes ahead after our own rules have checked it. Every score is in [`prism-results.md`](evals/prism-results.md).
 
@@ -161,7 +162,7 @@ npm run dev
 
 Open http://localhost:3000 and allow the microphone when the browser asks. You can also type.
 
-To run the 46 test requests, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable. "Call for me", where an AI assistant phones a service person, needs its own settings, which are listed in [`.env.example`](.env.example). Without them its button stays hidden. We have not made a real call from the app yet.
+To run the 46 test requests, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable. "Call for me", where an AI assistant phones a service person, needs its own settings, which are listed in [`.env.example`](.env.example). Without them its button stays hidden. With them, the live app made its first real call on 29 December, to a teammate's phone.
 
 Reminders need three more keys. `node scripts/make-keys.mjs` makes them and adds them to `.env.local`. Add the same three in Vercel: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`. Alerts at the exact time also need `QSTASH_URL` and `QSTASH_TOKEN` from [Upstash QStash](https://upstash.com/docs/qstash) in Vercel.
 
@@ -182,7 +183,7 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 * When Nirvah is opened from the phone's home screen, the voice input can miss words, so you may need to say it again. In our test it worked well in Chrome. We have since changed the button from hold to tap, and still have to test it again with new people.
 * The alert at the exact time you promised worked in our own test on 28 December. It can come up to half a minute late, and we have not tried it on many phones yet.
 * Phone alerts work on Android. On an iPhone they work only when Nirvah is opened from the home screen. **Add to calendar** is there for every phone.
-* You mark every "yes" by hand.
+* Nirvah marks a "yes" by itself only when a helper taps it in the link, or when a call ends with a clear one. If someone answers in any other way, you mark it.
 * Tasks do not sync between devices.
 * The translated replies and the app's own lines in other languages have not been read by native speakers yet.
 * Photos can be JPG or PNG, one page at a time. Reading one can take half a minute.
