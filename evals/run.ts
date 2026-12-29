@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { whatIsMissing } from "../src/lib/clarify";
-import { allowedTimes } from "../src/lib/suggestTime";
+import { allowedTimes } from "../src/lib/saidTime";
 import type { Understood } from "../src/lib/types";
 import { SarvamError } from "../src/lib/sarvam";
 import { understandRecap } from "../src/lib/understand";

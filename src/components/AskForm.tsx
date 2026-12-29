@@ -8,6 +8,7 @@ import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { dayAndTime, endOfDay, endOfWeek, inDays, indiaDay } from "@/lib/indiaTime";
 import { pickLanguage, useLanguage, useText } from "@/lib/language";
 import { addWords } from "@/lib/recording";
+import { timeInWords } from "@/lib/saidTime";
 import type { Relation } from "@/lib/types";
 import { MessageLink } from "./MessageLink";
 import { TapToSpeak } from "./TapToSpeak";
@@ -39,22 +40,25 @@ function timeOf(when: When | null, day: string, now: number): string | null | un
   }
 }
 
-/** What a choice means right now. */
-function choiceNow(when: When | null, day: string) {
-  const now = Date.now();
-  const at = timeOf(when, day, now);
+/** What a choice means at this moment. A time in the asker's own words counts, so "tomorrow at 10 am" needs no choice at all. */
+function choiceAt(when: When | null, day: string, text: string, now: number) {
+  const picked = when === null ? timeInWords(text, now) ?? undefined : timeOf(when, day, now);
+  const at = when && picked ? timeInWords(text, now, picked) ?? picked : picked;
   return { at, passed: !!at && new Date(at).getTime() <= now, today: indiaDay(now) };
 }
+
+const choiceNow = (when: When | null, day: string, text: string) => choiceAt(when, day, text, Date.now());
 
 /** What the asker sees at /ask/[askCode]. */
 export function AskForm({ askCode, owner }: { askCode: string; owner: string }) {
   const sent = useSent(askCode);
   const language = useLanguage();
-  const { problem: problemText } = useText();
+  const { problem: problemText, t } = useText();
   const [text, setText] = useState("");
   const [when, setWhen] = useState<When | null>(null);
   const [day, setDay] = useState("");
-  const [chosen, setChosen] = useState<ReturnType<typeof choiceNow> | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [choosing, setChoosing] = useState(false);
   const [name, setName] = useState("");
   const [relation, setRelation] = useState<Relation | null>(null);
   const [tellMe, setTellMe] = useState(true);
@@ -62,19 +66,21 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
   const [speaking, setSpeaking] = useState(false);
   const [problem, setProblem] = useState<{ field: Field; text: string } | null>(null);
   const words = askerText(language);
+  const chosen = choiceAt(when, day, text, now);
+  const found = when === null && !choosing ? chosen.at : null;
 
   if (sent) return <SentAsk askCode={askCode} owner={owner} sent={sent} language={language} />;
 
   function choose(nextWhen: When, nextDay: string) {
     setWhen(nextWhen);
     setDay(nextDay);
-    setChosen(choiceNow(nextWhen, nextDay));
+    setNow(Date.now());
     setProblem(null);
   }
 
   async function send() {
     if (working || speaking) return;
-    const { at: suggestedAt, passed } = choiceNow(when, day);
+    const { at: suggestedAt, passed } = choiceNow(when, day, text);
     const missing = (field: Field, text: string) => {
       setProblem({ field, text });
       goTo(field);
@@ -93,6 +99,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
       rememberSent(askCode, { statusCode, text: text.trim() });
       setText("");
       setWhen(null);
+      setChoosing(false);
       window.scrollTo(0, 0);
     } catch (error) {
       setProblem({ field: "send", text: problemText(error) });
@@ -146,6 +153,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
           {...marked("ask")}
           onChange={(event) => {
             setText(event.target.value);
+            setNow(Date.now());
             setProblem(null);
           }}
         />
@@ -157,20 +165,26 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
           onProblem={(message) => setProblem(message ? { field: "mic", text: message } : null)}
           onText={(spoken) => {
             setText((typed) => addWords(typed, spoken, MAX_TEXT));
+            setNow(Date.now());
             setProblem(null);
           }}
         />
         {at("mic") && <Problem>{at("mic")}</Problem>}
 
         <div className="mt-2 flex flex-col gap-3 border-t border-line pt-5">
-          <Choices
+          {found ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="flex gap-2 font-medium [&>svg]:mt-0.5" role="status"><ClockIcon />{words.by(dayAndTime(found))}</p>
+              <Button onClick={() => setChoosing(true)}>{t("changeTime")}</Button>
+            </div>
+          ) : <Choices
             legend={words.when}
             name="when"
             options={[["today", words.today], ["tomorrow", words.tomorrow], ["thisWeek", words.thisWeek], ["pickDay", words.pickDay], ["noHurry", words.noHurry]]}
             value={when}
             problem={at("when")}
             onChoose={(next) => choose(next, day)}
-          />
+          />}
           {when === "pickDay" && (
             <label className="flex flex-col gap-1">
               <span className="font-medium">{words.day}</span>
@@ -179,14 +193,14 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
                 id="day"
                 className={`${fieldStyle} min-h-12 min-w-0 appearance-none`}
                 value={day}
-                min={chosen?.today}
+                min={chosen.today}
                 {...marked("day")}
                 onChange={(event) => choose("pickDay", event.target.value)}
               />
             </label>
           )}
           {at("day") && <Problem id="day-problem">{at("day")}</Problem>}
-          {when && chosen?.at && !chosen.passed && (
+          {when && chosen.at && !chosen.passed && (
             <p className="flex gap-2 text-soft [&>svg]:mt-0.5" role="status"><ClockIcon />{words.by(dayAndTime(chosen.at))}</p>
           )}
         </div>

@@ -1,5 +1,5 @@
 // Checks the dates that code works out. Needs no key and no credits:  npx tsx evals/times.ts
-import { allowedTimes } from "../src/lib/suggestTime";
+import { allowedTimes, timeInWords } from "../src/lib/saidTime";
 
 const SATURDAY_3PM = "2026-12-26T15:00";
 // Words, first right slot, last right slot, how many slots, and the time now if it is not Saturday 3 PM. All India time.
@@ -129,5 +129,37 @@ for (const [words, first, last, count, now = SATURDAY_3PM] of CASES) {
   if (!right) wrong++;
   console.log(`${right ? "✓" : "✗"} ${words} (now ${now})${right ? "" : `: got ${slots.length}, ${slots[0]} to ${slots[slots.length - 1]}`}`);
 }
-console.log(`\nPassed: ${CASES.length + EXACT.length - wrong}/${CASES.length + EXACT.length}`);
+// What the ask page reads by itself, at 11 PM on Tuesday 29 December. The last value is a day picked by hand.
+const NIGHT = "2026-12-29T23:00";
+const ASKS: [string, string | null, string?, string?][] = [
+  ["Bring me clothes tomorrow at 10 am", "2026-12-30T10:00"],
+  ["Bring me clothes tomorrow at 10 am", "2026-12-30T10:00", NIGHT, "2026-12-30T20:00"],
+  ["Bring me clothes at 10 am", "2026-12-30T10:00"],
+  ["kal subah 10 baje kapde le aana", "2026-12-30T10:00"],
+  ["कल सुबह 10 बजे कपड़े ले आना", "2026-12-30T10:00"],
+  ["tomorrow at 8 am, no no, 9 am", "2026-12-30T09:00"],
+  ["Make it at 8, no no, keep it at 9 tomorrow", "2026-12-30T09:00"],
+  ["Bring milk tomorrow", "2026-12-30T20:00"],
+  ["Bring milk tomorrow evening", "2026-12-30T18:00"],
+  ["Return my book by Friday", "2027-01-01T20:00"],
+  ["Return my book before Friday", "2026-12-31T20:00"],
+  ["Call me today", "2026-12-29T23:59"],
+  ["aaj 9 baje aana", "2026-12-29T21:00", "2026-12-29T15:00"],
+  ["Call me in 20 minutes", "2026-12-29T23:20"],
+  ["Bring me clothes", null],
+  ["Bring 10 apples", null],
+  ["Good morning! Bring my bag", null],
+  ["The shop is open 10 am to 6 pm", null],
+  ["Come after 6 pm tomorrow", null],
+  ["Bring it Friday at 5 pm", null, NIGHT, "2026-12-30T20:00"],
+  ["Bring milk", null, NIGHT, "2026-12-30T20:00"],
+];
+for (const [words, right, now = NIGHT, picked] of ASKS) {
+  const iso = (local: string) => new Date(`${local}+05:30`).toISOString();
+  const at = timeInWords(words, Date.parse(iso(now)), picked && iso(picked));
+  const got = at && india(Date.parse(at));
+  if (got !== right) wrong++;
+  console.log(`${got === right ? "✓" : "✗"} ask: ${words}${got === right ? "" : `: got ${got}, not ${right}`}`);
+}
+console.log(`\nPassed: ${CASES.length + EXACT.length + ASKS.length - wrong}/${CASES.length + EXACT.length + ASKS.length}`);
 if (wrong) process.exitCode = 1;

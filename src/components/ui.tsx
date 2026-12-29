@@ -107,9 +107,9 @@ export function BigTick() {
 /** Fills the screen: what it says sits in the middle, and the buttons stay near the thumb. */
 export function Screen({ lang, children, buttons }: { lang?: string; children: React.ReactNode; buttons?: React.ReactNode }) {
   return (
-    <div lang={lang} className="fade-in flex flex-1 flex-col gap-6 lg:mx-auto lg:my-auto lg:w-full lg:max-w-160 lg:flex-none">
+    <div lang={lang} className="fade-in flex flex-1 flex-col gap-6 lg:mx-auto lg:mt-10 lg:mb-auto lg:w-full lg:max-w-160 lg:flex-none">
       <div className="my-auto flex flex-col gap-4">{children}</div>
-      {buttons && <div className="flex flex-col gap-3 lg:flex-row lg:justify-center">{buttons}</div>}
+      {buttons && <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:justify-center">{buttons}</div>}
     </div>
   );
 }

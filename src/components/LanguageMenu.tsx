@@ -14,7 +14,7 @@ export function LanguageMenu() {
       <GlobeIcon />
       <span className="sr-only">{t("language")}</span>
       <select
-        className={`${fieldStyle} min-h-12 w-auto! min-w-0 px-3! py-2!`}
+        className={`${fieldStyle} min-h-12 w-auto! min-w-0 pl-3! py-2!`}
         value={language}
         onChange={(event) => pickLanguage(event.target.value as AskLanguage)}
       >
