@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { AskLanguage } from "@/lib/asks";
 import { useText } from "@/lib/language";
 import { canShareFile, voiceNote } from "@/lib/voiceNote";
 import { MessageLink } from "./MessageLink";
@@ -13,6 +14,8 @@ export function SendReply({
   name,
   text,
   audioBase64,
+  ownVoice,
+  language,
   isMain,
   toldLabel,
   working,
@@ -21,6 +24,10 @@ export function SendReply({
   name: string;
   text: string;
   audioBase64: string | null;
+  /** The reply in an AI copy of the user's own voice, once they have made one. */
+  ownVoice: string | null;
+  /** What the person who asked reads. */
+  language: AskLanguage;
   /** Sending is the next step. False while the voice still has to be made. */
   isMain: boolean;
   /** For telling them in another way. */
@@ -29,6 +36,7 @@ export function SendReply({
   onSent: () => void;
 }) {
   const { t } = useText();
+  const { t: theirs } = useText(language);
   const [asking, setAsking] = useState(false);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -37,10 +45,16 @@ export function SendReply({
     return note && canShareFile(note) ? note : null;
   });
   const voice = failed ? null : file;
+  const [ownFile] = useState(() => {
+    const note = ownVoice ? voiceNote(ownVoice, true) : null;
+    return note && canShareFile(note) ? note : null;
+  });
+  const own = failed ? null : ownFile;
 
+  /** A copied voice never goes out without the words that say so. */
   async function share(note: File) {
     try {
-      await navigator.share({ files: [note] });
+      await navigator.share(note === ownFile ? { files: [note], text: theirs("ownVoiceNote") } : { files: [note] });
       setAsking(true);
     } catch (error) {
       // Closing the share sheet is not a problem.
@@ -78,7 +92,8 @@ export function SendReply({
   return (
     <div role="group" aria-label={t("sendItTo", { name })} className="flex flex-col gap-3">
       {failed && <Problem>{t("voiceNoteFailed")}</Problem>}
-      {voice && <Button look="main" onClick={() => share(voice)}><ShareIcon />{t("sendVoiceNote")}</Button>}
+      {own && <Button look="main" onClick={() => share(own)}><ShareIcon />{t("ownVoiceSend")}</Button>}
+      {voice && <Button look={own ? "second" : "main"} onClick={() => share(voice)}><ShareIcon />{t("sendVoiceNote")}</Button>}
       {isMain && !voice && message(buttonStyles.main)}
       <div className="flex flex-wrap gap-3">
         {(voice || !isMain) && message(`${buttonStyles.second} grow px-3!`)}

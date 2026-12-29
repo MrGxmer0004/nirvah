@@ -79,6 +79,7 @@ async function main() {
     .map((path) => readFileSync(join("src", path), "utf8")).join("\n");
   const ending = " “Add to calendar” works without them.";
   const written: LineKey[] = [
+    "ownVoiceTick", "ownVoiceWords", "ownVoiceUsed", "ownVoiceOld", "ownVoiceShort", "ownVoiceToday", "ownVoiceFailed",
     "reasonSaid", "reasonQuiet", "reasonLast", "reasonChange", "reasonFits", "timePassed", "alertsIphone", "alertsBrowser", "alertsNotSetUp",
     "alertsOff", "alertsPhone", "threeToday", "notReached", "photoType", "photoBroken", "photoTooBig", "photoUnread", "tooManyAsks", "askGone", "pageGone", "ourSide",
     "writeOwner", "writeContact", "writePhone", "writeTask", "writeArea", "writeTime", "writeMax", "callNotSetUp", "callOnlyAgreed", "callHours", "callNotStarted", "callPrivate",

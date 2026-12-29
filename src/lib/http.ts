@@ -5,6 +5,10 @@ export function badRequest(error: string): Response {
   return Response.json({ error }, { status: 400 });
 }
 
+/** Where a request came from. Vercel sets both of these itself. On a laptop there is neither. */
+export const addressOf = ({ headers }: Request): string =>
+  headers.get("x-real-ip") ?? headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
+
 /** Turns any failure into a sentence a person can read. */
 export function sarvamFailed(error: unknown): Response {
   if (!(error instanceof SarvamError)) console.error(error);

@@ -5,13 +5,15 @@ import { post } from "@/lib/api";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { useText } from "@/lib/language";
 import { savedNames } from "@/lib/names";
+import type { SignedReply } from "@/lib/ownVoice";
 import { confirmedFacts, replyForPage, type SavedTask } from "@/lib/tasks";
 import { Spinner, TickIcon } from "./icons";
+import { OwnVoice } from "./OwnVoice";
 import { ReplyCard } from "./ReplyCard";
 import { SendReply } from "./SendReply";
 import { Button, Card, Problem, fieldStyle, quoteStyle, titleStyle } from "./ui";
 
-interface Reply { text: string; spoken: string; original: string; translated: boolean; audioBase64: string | null }
+interface Reply { text: string; spoken: string; original: string; translated: boolean; audioBase64: string | null; signed: SignedReply | null }
 
 // Replies made since the page opened. Playing or switching back never calls the API again.
 // The id is new for each one, so that an old recording is never played or sent.
@@ -33,6 +35,8 @@ export function TellScreen({
   const { t, problem: problemText } = useText();
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState("");
+  // In page memory only, for the reply it was made from.
+  const [own, setOwn] = useState<{ replyId: string; audio: string } | null>(null);
   const asker = task.understood.askedBy;
   if (!asker) return null;
   // The facts are part of the key: when a helper changes their mind, the reply made before is no longer true.
@@ -40,6 +44,7 @@ export function TellScreen({
   const key = keyFor(task.language);
   const reply = made.get(key);
   const replyText = reply?.text ?? task.replyText;
+  const ownVoice = own && own.replyId === reply?.id ? own.audio : null;
 
   const onPage = replyForPage(task);
 
@@ -111,6 +116,15 @@ export function TellScreen({
             working={working}
             onNameSaved={() => make(true)}
           />
+          {reply.signed && (
+            <OwnVoice
+              key={`own-${reply.id}`}
+              reply={reply.signed}
+              audioBase64={ownVoice}
+              onMade={(audio) => setOwn({ replyId: reply.id, audio })}
+              onRemake={() => make()}
+            />
+          )}
           {task.askId && onPage && onPage !== reply.text && <p className="text-soft">{t("onTheirPage", { name: asker.name })} <span lang="hi">{onPage}</span></p>}
           {reply.original !== reply.text && <p className="text-soft">{t("inEnglish")} {reply.original}</p>}
         </>
@@ -124,10 +138,12 @@ export function TellScreen({
       )}
       {replyText && (
         <SendReply
-          key={reply?.id ?? replyText}
+          key={`${reply?.id ?? replyText}${ownVoice ? " own" : ""}`}
           name={asker.name}
           text={replyText}
           audioBase64={reply?.audioBase64 ?? null}
+          ownVoice={ownVoice}
+          language={task.language}
           isMain={reply !== undefined}
           toldLabel={reply && (telling ? t("saving") : task.askId ? t("showOnPage", { name: asker.name }) : t("toldThem"))}
           working={telling}
