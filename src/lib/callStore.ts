@@ -2,15 +2,17 @@
 // Never the phone number, the transcript or anything else that Sarvam sends.
 import type { CallResult, CallStatus, CallView } from "./calls";
 import { indiaDay } from "./indiaTime";
-import { DAY_SECONDS, StoreError, database, looksLikeCode, type Key } from "./store";
+import { DAY_SECONDS, StoreError, database, hashOf, looksLikeCode, type Key } from "./store";
 
 const CALLS_A_DAY = 10;
+const WRONG_CODES_A_DAY = 10;
 const KEEP_CALL_SECONDS = 2 * DAY_SECONDS;
 
 const KEYS = {
   call: (id: string): Key => `nirvah:call:${id}`,         // CallView
   ended: (id: string): Key => `nirvah:call-ended:${id}`,  // how many results came in for it
   today: (): Key => `nirvah:call-count:${indiaDay(Date.now())}`,
+  codes: (address: string): Key => `nirvah:call-codes:${hashOf(`${indiaDay(Date.now())} ${address}`)}`,
 };
 
 /** Counted before the call starts, so calls pressed at the same moment cannot slip past the limit. */
@@ -19,6 +21,16 @@ export async function countCall(): Promise<void> {
     throw new StoreError("Nirvah has made its 10 calls for today. Try again tomorrow.", 429);
   }
 }
+
+/** One more passcode tried from this connection today. Only a hash of its address is kept. After 10 wrong ones, no code counts. */
+export async function countCode(address: string): Promise<void> {
+  if ((await database().count(KEYS.codes(address), KEEP_CALL_SECONDS)) > WRONG_CODES_A_DAY) {
+    throw new StoreError("That's 10 wrong passcodes today. Try again tomorrow.", 429);
+  }
+}
+
+/** After the right passcode the count starts again, so it only holds wrong ones. */
+export const forgetCodes = (address: string) => database().remove([KEYS.codes(address)]);
 
 /** Saved before the call starts, because the result could come back first. */
 export async function addCall(): Promise<string> {

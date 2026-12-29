@@ -1,7 +1,9 @@
 // Starts a phone call with our Sarvam voice agent, and reads how it went. Server only.
 // The address and the key are not the ones callSarvam() uses.
+import { createHash, timingSafeEqual } from "node:crypto";
 import { indianPhone, isAgreed, rupees, totalIn, type CallRequest, type CallResult, type CallStatus, type CallView } from "./calls";
 import { APP_URL } from "./config";
+import { countCode, forgetCodes } from "./callStore";
 import { toIndia } from "./indiaTime";
 import { StoreError } from "./store";
 
@@ -9,8 +11,7 @@ const TIMEOUT_MS = 15_000;
 const PRETEND_MS = 8_000;
 const FIRST_HOUR = 9;
 const LAST_HOUR = 20; // 8 PM, India time
-// One test call to our own phone on the night of 28 December. After this moment the hours count again.
-const TEST_UNTIL = Date.parse("2026-12-29T01:00:00+05:30");
+const SHORTEST_CODE = 8;
 
 /** The names of the agent's variables in Sarvam. They must be the same as in the agent itself. */
 const agentVariables = (request: CallRequest) => ({
@@ -48,16 +49,41 @@ export const pretending = () =>
 /** Without this the button is not shown at all. */
 export const callsReady = () => pretending() || settings() !== null;
 
+/** The passcode for judges. One that is missing or too short counts as none, and then only our list may be called. */
+function judgeCode(): string | null {
+  const code = process.env.CALL_JUDGE_CODE?.trim() ?? "";
+  return code.length >= SHORTEST_CODE ? code : null;
+}
+
+/** Whether every call needs the passcode. */
+export const needsCode = () => judgeCode() !== null;
+
 /** Throws a sentence for the user when this call may not be made. */
 export function checkMayCall({ phone }: CallRequest): void {
   const set = settings();
   if (!set) throw new StoreError("Calls are not set up yet.", 503);
-  // The site is public, so without this list a stranger could phone anyone with our number.
-  if (!set.allowed.includes(phone)) {
+  const hour = Number(toIndia(Date.now()).slice(11, 13));
+  if (hour < FIRST_HOUR || hour >= LAST_HOUR) throw new StoreError("Nirvah only calls people between 9 AM and 8 PM.", 403);
+  // The site is public, so without the passcode or this list a stranger could phone anyone with our number.
+  if (!needsCode() && !set.allowed.includes(phone)) {
     throw new StoreError("This is a test version. Nirvah can only call numbers that agreed to take part.", 403);
   }
-  const hour = Number(toIndia(Date.now()).slice(11, 13));
-  if (Date.now() >= TEST_UNTIL && (hour < FIRST_HOUR || hour >= LAST_HOUR)) throw new StoreError("Nirvah only calls people between 9 AM and 8 PM.", 403);
+}
+
+const digest = (code: string) => createHash("sha256").update(code).digest();
+
+/** Throws unless the passcode is right and the person agreed. The code is never saved or logged. */
+export async function checkJudge({ phone }: CallRequest, sent: { code?: unknown; agreed?: unknown }, address: string): Promise<void> {
+  const right = judgeCode();
+  if (right === null) return;
+  const code = typeof sent.code === "string" ? sent.code.trim() : "";
+  if (!code) throw new StoreError("Type the passcode.", 400);
+  if (sent.agreed !== true) throw new StoreError("Ask them first, then tick this.", 400);
+  if (!/^\+91[6-9]/.test(phone)) throw new StoreError("Nirvah only calls Indian mobile numbers.", 400);
+  // Counted before comparing, so many guesses at the same moment can't slip past the limit.
+  await countCode(address);
+  if (!timingSafeEqual(digest(code), digest(right))) throw new StoreError("That passcode is wrong. Nobody was called.", 403);
+  await forgetCodes(address);
 }
 
 /**
