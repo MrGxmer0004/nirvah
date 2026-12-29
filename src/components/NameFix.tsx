@@ -49,7 +49,7 @@ export function NameFix({ people, working, onSaved, onCancel }: {
       )}
       <TapToSpeak
         disabled={working}
-        isName
+        kind="name"
         language={language}
         prompt={t("tapAndSay", { name: person })}
         onBusy={setSpeaking}
