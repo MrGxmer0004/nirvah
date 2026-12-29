@@ -12,6 +12,17 @@ Sarvam Year End Hackathon, track: Stop Procrastinating
 
 These are the app's screens on 27 December, with real answers from Sarvam. For this run the request was typed in. On a phone that can share files, the last screen also has **Send voice note**.
 
+## Try it in two minutes
+
+Open the [live app](https://nirvah-eight.vercel.app). There is no login. Allow the microphone, or type instead.
+
+1. Say or type: "Mummy's glasses are ready. They have to be collected from the shop on Sunday. I'm in the hostel, so ask Kabir."
+2. Check the task and the message for Kabir. You can edit both.
+3. Mark that Kabir said yes, then make the voice reply for Mummy.
+4. Go back and share your ask link. Open it on another phone to see what your family would see.
+
+"Call for me" has an example you can watch without a passcode. A real call needs one.
+
 ## The problem
 
 When a manager asks for something, there is a deadline and someone checks on it. When your mother asks on a call, you say "haan, kar dunga" and forget, and she feels awkward asking twice.
@@ -54,31 +65,54 @@ People can also ask you directly. Share your own link, and they write or say wha
 
 ## What Nirvah does today
 
-* **Takes a task any way it comes.** Say it, type it, take a photo of a notice or a list, or let people ask through your link.
-* **Asks when something is missing.** If you say "Remind Tanishq to finish his homework at 4 pm tomorrow", it asks who asked you. It doesn't guess, and it doesn't give up.
-* **Keeps the time you said.** "4 pm tomorrow" stays 4 pm tomorrow, and it understands "in 10 minutes" and "ek ghante baad" (in an hour). When no time was said, Sarvam 105B suggests one and gives a short reason. You can always change it.
-* **Finds who can help.** When you can't do it yourself, it writes the message to someone who can.
-* **Lets them answer with one tap.** The message carries a private link. Your helper opens it without an app or a login, taps yes or no, and adds a few words if they like. Your task moves on by itself. A yes means they agreed, never that it's done.
-* **Reminds you on time, with some character.** Tap **Remind me** and your phone gets an alert at the time you promised, even when Nirvah is closed. You also get one that morning, and at most two in the evenings. The alerts are playful lines in Hindi written in English letters. Pick a mood: soft, funny, dramatic or proud. They stop once the task is done.
-* **Fits your calendar.** On Android, **Add to calendar** opens Google Calendar with the task and time filled in, and you press Save. An iPhone gets a calendar file. A laptop offers both.
-* **Works on a laptop too.** Most laptops can't send a text message, so there you can also send your messages through WhatsApp.
-* **Speaks your language.** The whole app opens in the language of your phone, in any of 11 languages. You can change it from the menu at the top.
-* **Replies in their language.** The person who asked gets a voice note in any of 11 languages. If the voice says a name wrong, you say it once and Nirvah remembers.
-* **Claims only what it knows.** If you reminded Rohan, the reply says you reminded Rohan. It never says Rohan has done it.
+### Taking the task
 
-**New, still being tested: Call for me.** Some tasks need a plumber or a shop, and nobody likes making that call. You say what you need, when, and the most you'd pay. A Sarvam voice agent then phones them, says that it is an AI assistant, and asks about the time and the price. It never agrees to more than your limit, never pays, and never shares your full address. If the answer isn't clear, you decide. The button is on the live site, but it only rings numbers that agreed to take part, and Sarvam may record the call. We haven't made a real call from the app yet.
+* **Say it, type it or photograph it.** A photo can be a printed notice or a handwritten list.
+* **Change your mind halfway.** "Wednesday, no no, Thursday" is saved as Thursday.
+* **Keep the time you said.** "4 pm tomorrow" stays 4 pm tomorrow, and Nirvah understands "in 10 minutes" and "ek ghante baad" (in an hour). When no time was said, Sarvam 105B suggests one with a short reason, and you can change it.
+* **Get asked when something is missing.** If you say "Remind Tanishq to finish his homework at 4 pm tomorrow", Nirvah asks who asked you. It doesn't guess.
+* **Let people ask through your link.** They write or speak in any of 11 languages, and the page reads the day and time from English or Hindi words. If they gave none, it asks "By when?"
 
-## Seven Sarvam products, each with a job
+### Getting it done
 
-Nirvah uses no other AI provider. Speech to text, language understanding, photo reading, translation, text to speech and the last check on a reply all run on Sarvam.
+* **Find who can help.** When you can't do it yourself, Nirvah writes the message to someone who can.
+* **Let them answer with one tap.** The message carries a private link. Your helper taps yes or no without an app or a login, and can add a few words. Your task moves on by itself. A yes means they agreed, never that it's done.
+* **Find out how.** For a task you don't know how to start, such as renewing a document, a Sarvam agent searches the web and brings back the steps, the papers you need and links to its sources. It can take up to 90 seconds, and it says so when it isn't sure.
+* **Call for me.** Some tasks need a plumber or a shop, and nobody likes making that call. More on this [below](#call-for-me).
+* **Get reminded on time.** Tap **Remind me** and your phone gets an alert at the time you promised, even when Nirvah is closed. You also get one that morning, and at most two in the evenings. They are playful lines in Hindi written in English letters, in a mood you pick: soft, funny, dramatic or proud. They stop once the task is done.
+* **Use your calendar.** On Android, **Add to calendar** opens Google Calendar with the task and time filled in. An iPhone gets a calendar file. A laptop offers both.
+
+### Telling the person who asked
+
+* **Reply in their language.** They get a voice note in any of 11 languages. If the voice says a name wrong, you say it once and Nirvah remembers.
+* **Say it in your own voice.** Read one random sentence aloud, and the reply is spoken by an AI copy of your voice. It is labelled as AI.
+* **Claim only what is known.** If you reminded Rohan, the reply says you reminded Rohan. It never says Rohan has done it.
+
+Nirvah works on phones and has its own layout for a computer. Most laptops can't send a text message, so there you can send your messages through WhatsApp.
+
+### Call for me
+
+You say what you need, when, and the most you'd pay. A Sarvam voice agent phones the person, says that it is an AI assistant, and asks about the time and the price. The answer comes back into your task as a yes, a no, or something for you to decide.
+
+The agent never agrees to more than your limit, never pays, and never shares your full address. Our code checks its answer too: a yes needs a clear time and one clear price within your limit.
+
+The live app made its first real call on 29 December, to a teammate's phone, and the answer came back into the app. To stop misuse, every real call needs a passcode, which we give to the judges in our submission. Calls go out from 9 AM to midnight, India time, at most 10 a day for the whole app. Only call someone who has agreed to it, because Sarvam may record the call.
+
+## Eleven Sarvam products, each with a job
+
+Every AI step in Nirvah runs on Sarvam. We use no other AI provider.
 
 | Sarvam product | Job in Nirvah | Why it fits | Code |
 |---|---|---|---|
 | **Saaras v4** | Speech to text | Families switch between Hindi and English mid sentence. In `codemix` mode, Saaras writes both as they were spoken, so the request needs no translation. | [`transcribe/route.ts`](src/app/api/transcribe/route.ts) |
+| **Dictate** | Cleans up what you said | It drops the "umm" and keeps only the corrected version when you change your mind. If it fails, the same recording goes to Saaras. | [`dictate.ts`](src/lib/dictate.ts) |
 | **Sarvam 105B** | Finds the task, suggests a time, writes the messages and the reply | It answers in a strict JSON schema, so our code can check every field. It also writes natural Hinglish, with "aap" for parents and "tum" for a sibling. | [`understand.ts`](src/lib/understand.ts), [`suggestTime.ts`](src/lib/suggestTime.ts), [`reply.ts`](src/lib/reply.ts) |
 | **Document AI** | Reads the text in a photo of a notice or a handwritten list | It is made for both printed and handwritten pages, and it reads Indian languages and English. You see the text first, fix anything that is wrong and say who asked. Nothing happens until you have checked it. | [`readPhoto.ts`](src/lib/readPhoto.ts) |
 | **Mayura** | Puts the reply into nine more Indian languages | Its modern colloquial mode reads like everyday speech. Our code checks that every name and number survived, and keeps the English reply if one did not. | [`translate.ts`](src/lib/translate.ts) |
 | **Bulbul v4 Flash** | Speaks the reply | It has a voice for each of the 11 languages. For Hindi, we listened to four voices and picked Simran, which sounded the warmest and most natural. | [`speak.ts`](src/lib/speak.ts) |
+| **Content Studio** | Speaks the reply in your own voice | It makes a copy of a voice from one short recording, so there is nothing to set up first. | [`ownVoice.ts`](src/lib/ownVoice.ts) |
+| **Voice Agents** | Phones a plumber or a shop | One agent speaks and listens in a real phone call and gives the answer back as fields our code can check. | [`caller.ts`](src/lib/caller.ts) |
+| **Cowork** | Finds out how to do a task | We reach it through Sarvam's Managed Agents API. The agent searches the web by itself, and our code checks every link before you see it. | [`guideAgent.ts`](src/lib/guideAgent.ts) |
 | **Prism** | Checks a reply about a helper before you see it | It answers one question with a probability: does the reply say something is done when the helper has only agreed? If so, Nirvah writes it again, or uses a safe sentence. | [`checkReply.ts`](src/lib/checkReply.ts) |
 | **Token Factory** | Steps in when Sarvam 105B is slow or down | It has open models at the same address and with the same key. If 105B gives no usable answer, Nirvah asks GLM-5.3 Flash once, and our code checks that answer in the same way. | [`sarvam.ts`](src/lib/sarvam.ts) |
 
@@ -135,12 +169,19 @@ flowchart LR
     E -- No --> F[Show an error, a draft you can edit, or a safe sentence]
 ```
 
-* **Tested on 46 requests from the user and 19 asks sent through the link.** In the last full run on 28 December, 44 of 46 and 19 of 19 passed every check. They cover ten Indian languages, exact times, missing details, two tasks at once, messages with no request in them, and tricks such as asking for an OTP. The sentences in other languages have not been read by native speakers yet. See [`last-run.json`](evals/last-run.json) and [`last-asks-run.json`](evals/last-asks-run.json).
+* **Tested on 46 requests from the user and 19 asks sent through the link.** In our saved results from 28 December, 45 of 46 and 19 of 19 passed every check. The one that failed got no answer from Sarvam. The tests cover ten Indian languages, exact times, missing details, two tasks at once, messages with no request in them, and tricks such as asking for an OTP. See [`last-run.json`](evals/last-run.json) and [`last-asks-run.json`](evals/last-asks-run.json).
 * **No invented people.** A helper nobody mentioned is dropped. If you never said who asked, Nirvah asks you.
 * **No false promises.** The reply is written only from what someone has confirmed.
-* **Tried by someone new.** A teammate's brother used it without help on 27 December. He found the voice problem listed below.
+* **Tried by someone new.** A teammate's brother used it without help on 27 December, and found the voice problem listed below.
 * **Safe from planted instructions.** One test recap tells the model to ignore its rules and message everyone. It passes.
 * **You stay in control.** Every message can be edited, and none is sent without you.
+
+### Stopping misuse
+
+* **Who is asking?** An ask link needs no login, so each ask shows a four digit code for the phone it came from. If a name you know arrives from a different phone, Nirvah warns you to call that person first. The code compares phones. It doesn't prove who someone is.
+* **Scams.** An ask about an OTP, a password or money also comes with advice to call the person first. One link takes at most 10 asks a day.
+* **Copied voices.** You have to read a new random sentence and agree before your voice is copied. The copy can only say a reply that Nirvah wrote, and never one about a password or a payment.
+* **Unwanted calls.** Real calls need the passcode, and after 10 wrong tries from one connection, no passcode works there for the rest of the day.
 
 ## Run it yourself
 
@@ -161,9 +202,19 @@ npm run dev
 
 Open http://localhost:3000 and allow the microphone when the browser asks. You can also type.
 
-To run the 46 test requests, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable. "Call for me", where an AI assistant phones a service person, needs its own settings, which are listed in [`.env.example`](.env.example). Without them its button stays hidden. We have not made a real call from the app yet.
+To run the 46 test requests, use `npx tsx --env-file=.env.local evals/run.ts`. This uses Sarvam credits. To put the app online, import the repo in Vercel and add `SARVAM_API_KEY` as an environment variable.
 
 Reminders need three more keys. `node scripts/make-keys.mjs` makes them and adds them to `.env.local`. Add the same three in Vercel: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`. Alerts at the exact time also need `QSTASH_URL` and `QSTASH_TOKEN` from [Upstash QStash](https://upstash.com/docs/qstash) in Vercel.
+
+These parts stay off until you set them up. The settings are described in [`.env.example`](.env.example), apart from the database, whose names Vercel adds for you.
+
+| Feature | What it needs |
+|---|---|
+| Ask links, helper links and reminders | An Upstash Redis database, connected in Vercel |
+| Find out how | `COWORK_API_KEY`, then run `node scripts/make-guide-agent.mjs` for `COWORK_AGENT_ID` |
+| Call for me | A Sarvam voice agent with a phone number, and the settings that start with `CALL_` |
+
+`npm run dev` only pretends to make calls.
 
 Built with Next.js, TypeScript and Tailwind CSS. The Sarvam key stays on the server.
 
@@ -175,6 +226,14 @@ When you send a helper a message, Nirvah adds a link where they can answer with 
 
 **Remind me** saves your phone's alert address, who asked, the task, the time you promised and the mood you picked. This is deleted when the task is finished, or after 30 days. The alert goes to your phone through your browser's own push service, and only your browser can read it. A timer service, Upstash QStash, rings our server at the promised time. It gets that time and two random codes, never the names or the task. **Add to calendar** makes the file on your iPhone and sends nothing. On Android it opens Google Calendar with the task filled in. On a laptop, **Google Calendar** and **Send on WhatsApp** open those sites with the words filled in, only when you tap them.
 
+**Find out how** sends the task to a Sarvam agent. The names of the people in the task, phone numbers, email addresses and house numbers are taken out first, and it doesn't look up anything about an OTP or a password.
+
+**Say it in my own voice** sends your short recording to Sarvam, which makes an AI copy for that one message. Nirvah doesn't save the recording.
+
+**Call for me** gives Sarvam the phone number and what to ask. Sarvam makes the call and may record it. Our server doesn't keep the number, and it deletes the result after 2 days.
+
+The four digit code on an ask is made from a random number in the asker's browser. It contains no phone number.
+
 What you say, type or photograph goes to Sarvam to be processed. We never store your recording or your photo. [Sarvam keeps documents and photos for 45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention).
 
 ## What is not done yet
@@ -182,7 +241,9 @@ What you say, type or photograph goes to Sarvam to be processed. We never store 
 * When Nirvah is opened from the phone's home screen, the voice input can miss words, so you may need to say it again. In our test it worked well in Chrome. We have since changed the button from hold to tap, and still have to test it again with new people.
 * The alert at the exact time you promised worked in our own test on 28 December. It can come up to half a minute late, and we have not tried it on many phones yet.
 * Phone alerts work on Android. On an iPhone they work only when Nirvah is opened from the home screen. **Add to calendar** is there for every phone.
-* You mark every "yes" by hand.
+* Nirvah marks a "yes" by itself only when a helper taps it in the link or a call ends with a clear one. For any other answer, you mark it.
+* You can't block one person or replace an ask link that has leaked.
+* "Call for me", "Find out how" and the copy of your own voice were finished on the last two days, and still need testing with more people.
 * Tasks do not sync between devices.
 * The translated replies and the app's own lines in other languages have not been read by native speakers yet.
 * Photos can be JPG or PNG, one page at a time. Reading one can take half a minute.
