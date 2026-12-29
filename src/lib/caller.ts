@@ -10,7 +10,7 @@ import { StoreError } from "./store";
 const TIMEOUT_MS = 15_000;
 const PRETEND_MS = 8_000;
 const FIRST_HOUR = 9;
-const LAST_HOUR = 20; // 8 PM, India time
+const LAST_HOUR = 24; // midnight, India time
 const SHORTEST_CODE = 8;
 
 /** The names of the agent's variables in Sarvam. They must be the same as in the agent itself. */
@@ -63,7 +63,7 @@ export function checkMayCall({ phone }: CallRequest): void {
   const set = settings();
   if (!set) throw new StoreError("Calls are not set up yet.", 503);
   const hour = Number(toIndia(Date.now()).slice(11, 13));
-  if (hour < FIRST_HOUR || hour >= LAST_HOUR) throw new StoreError("Nirvah only calls people between 9 AM and 8 PM.", 403);
+  if (hour < FIRST_HOUR || hour >= LAST_HOUR) throw new StoreError("Nirvah only calls people between 9 AM and 12 AM.", 403);
   // The site is public, so without the passcode or this list a stranger could phone anyone with our number.
   if (!needsCode() && !set.allowed.includes(phone)) {
     throw new StoreError("This is a test version. Nirvah can only call numbers that agreed to take part.", 403);

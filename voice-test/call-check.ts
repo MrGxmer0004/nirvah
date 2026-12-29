@@ -163,7 +163,7 @@ async function main() {
   at("11:00");
   has(await start({ phone: "98000 00003" }), { status: 403, error: "This is a test version. Nirvah can only call numbers that agreed to take part." });
   assert.equal((await start({ phone: "98000 00002" })).status, 200);
-  for (const [clock, status] of [["08:59", 403], ["09:00", 200], ["19:59", 200], ["20:01", 403], ["00:30", 403]] as const) {
+  for (const [clock, status] of [["08:59", 403], ["09:00", 200], ["23:59", 200], ["00:00", 403], ["00:30", 403]] as const) {
     at(clock);
     assert.equal((await start()).status, status, clock);
   }
@@ -281,9 +281,9 @@ async function main() {
   assert.ok(!sent.some(({ url, body }) => (url + body).includes(CODE)), "the code goes nowhere else");
   has(await start(judge), { status: 429, error: "Nirvah has made its 10 calls for today. Try again tomorrow." });
   // It lifts no other rule.
-  for (const clock of ["08:59", "21:00"]) {
+  for (const clock of ["08:59", "00:00"]) {
     at(clock);
-    has(await start(judge), { status: 403, error: "Nirvah only calls people between 9 AM and 8 PM." });
+    has(await start(judge), { status: 403, error: "Nirvah only calls people between 9 AM and 12 AM." });
   }
   at("11:00");
   assert.equal((await start({ ...judge, task: "Send me the OTP" })).status, 400);

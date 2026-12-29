@@ -331,7 +331,7 @@ export const lines: AppLines = {
   nameKnows: "{name} ଙ୍କୁ ଜଣା ଅଛି।",
   callNotSetUp: "ଫୋନ୍ ସୁବିଧା ଏବେ ଚାଲୁ ହୋଇନାହିଁ।",
   callOnlyAgreed: "ଏହା ଟେଷ୍ଟ ଭର୍ସନ। ଯେଉଁ ନମ୍ବରଗୁଡ଼ିକ ଏଥିପାଇଁ ରାଜି, Nirvah କେବଳ ସେଠାକୁ ଫୋନ୍ କରିପାରିବ।",
-  callHours: "Nirvah କେବଳ 9 AM ରୁ 8 PM ମଧ୍ୟରେ ଫୋନ୍ କରେ।",
+  callHours: "Nirvah କେବଳ 9 AM ରୁ 12 AM ମଧ୍ୟରେ ଫୋନ୍ କରେ।",
   callNotStarted: "ଫୋନ୍ ଆରମ୍ଭ ହୋଇପାରିଲା ନାହିଁ। କିଛି ମିନିଟ୍ ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
   callPrivate: "Nirvah ଟଙ୍କା, ପାସୱାର୍ଡ କିମ୍ବା କୋଡ୍ ବିଷୟରେ ଫୋନ୍ କରେ ନାହିଁ।",
   callTenToday: "Nirvah ଆଜିର 10ଟି ଫୋନ୍ କରିସାରିଛି। କାଲି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",

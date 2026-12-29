@@ -331,7 +331,7 @@ export const lines: AppLines = {
   nameKnows: "{name} জানে।",
   callNotSetUp: "ফোন করার সুবিধা এখনও চালু হয়নি।",
   callOnlyAgreed: "এটা টেস্ট ভার্সন। যাঁরা রাজি হয়েছেন, Nirvah শুধু তাঁদের নম্বরেই ফোন করতে পারে।",
-  callHours: "Nirvah শুধু 9 AM থেকে 8 PM-এর মধ্যে ফোন করে।",
+  callHours: "Nirvah শুধু 9 AM থেকে 12 AM-এর মধ্যে ফোন করে।",
   callNotStarted: "ফোন শুরু করা যায়নি। কয়েক মিনিট পরে আবার চেষ্টা করুন।",
   callPrivate: "Nirvah টাকা, পাসওয়ার্ড বা কোড নিয়ে ফোন করে না।",
   callTenToday: "Nirvah আজকের 10টা ফোন করে ফেলেছে। কাল আবার চেষ্টা করুন।",

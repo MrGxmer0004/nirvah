@@ -333,7 +333,7 @@ export const EN = {
   nameKnows: "{name} knows.",
   callNotSetUp: "Calls are not set up yet.",
   callOnlyAgreed: "This is a test version. Nirvah can only call numbers that agreed to take part.",
-  callHours: "Nirvah only calls people between 9 AM and 8 PM.",
+  callHours: "Nirvah only calls people between 9 AM and 12 AM.",
   callNotStarted: "The call could not be started. Try again in a few minutes.",
   callPrivate: "Nirvah makes no calls about payments, passwords or codes.",
   callTenToday: "Nirvah has made its 10 calls for today. Try again tomorrow.",
