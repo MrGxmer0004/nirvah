@@ -97,6 +97,19 @@ People can also ask you directly. Share your own link, and they write or say wha
 * **Get reminded on time.** Tap **Remind me** and your phone gets an alert at the time you promised, even when Nirvah is closed. On an iPhone, open Nirvah from the home screen to get alerts. You also get one that morning, and at most two in the evenings. They are playful lines in Hindi written in English letters, in a mood you pick: soft, funny, dramatic or proud. They stop once the task is done.
 * **Use your calendar.** On Android, **Add to calendar** opens Google Calendar with the task and time filled in. An iPhone gets a calendar file. A laptop offers both.
 
+### Reminders with a mood
+
+The alert didn't come through in our demo recording, so here is what it says. It did arrive on a phone when we tested it on 28 December. You pick a mood, or choose **Surprise me**. These are real lines from the app, for one task that Mummy asked for:
+
+| Mood | The alert | In English |
+|---|---|---|
+| Soft | Chhoti si yaad, Mummy ke liye: Collect the glasses | A small reminder, for Mummy |
+| Funny | Mummy ka kaam waiting list mein hai. Confirm kar do: Collect the glasses | Mummy's task is on the waiting list. Please confirm it |
+| Dramatic | Lights, camera, action! Mummy ka kaam, abhi: Collect the glasses | Mummy's task, now |
+| Proud | Bas yeh tick karo, phir collar upar. Mummy ka kaam: Collect the glasses | Just tick this one, then hold your head high |
+
+Some lines fit only one kind of task. An electricity bill can get "Bijli bill bhar do, warna mombatti wali date karni padegi" (pay the bill, or it will be a candlelight date). All the lines are in [`reminderLines.ts`](src/lib/reminderLines.ts).
+
 ### Telling the person who asked
 
 * **Reply in their language.** They get a voice note in any of 11 languages. If the voice says a name wrong, you say it once and Nirvah remembers.
