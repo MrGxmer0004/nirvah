@@ -9,6 +9,17 @@ const sentKey = (askCode: string) => `nirvah.sent.${askCode}`;
 
 export interface Sent { statusCode: string; text: string }
 
+const PHONE = "nirvah.phone.v1";
+
+/** A random secret that stays in this browser. The person who gets the asks sees only four digits made from it. */
+export function phoneSecret(): string {
+  const saved = readStored("local", PHONE);
+  if (saved) return saved;
+  const made = Array.from(crypto.getRandomValues(new Uint8Array(20)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  writeStored("local", PHONE, made);
+  return made;
+}
+
 export function rememberSent(askCode: string, sent: Sent) {
   const links = Object.entries(parsed<Record<string, string>>(readStored("local", LINKS)) ?? {});
   writeStored("local", LINKS, JSON.stringify(Object.fromEntries([...links.slice(1 - MOST_LINKS), [sent.statusCode, askCode]])));

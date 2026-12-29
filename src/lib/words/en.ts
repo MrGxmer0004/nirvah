@@ -111,6 +111,8 @@ export const EN = {
   writeMessage: "Write a message",
   sensitiveNote: "This asks for a code, password or money. Call them first to check it's really them.",
   reallyThem: "I've checked, it's really them",
+  phoneCode: "Code {code}",
+  otherPhone: "This code is not the one from {name}'s other asks. It may be a new phone, or someone else using the name. Call {name} first.",
   cannotDo: "I can't do this",
   sayWhy: "Want to say why? {name} will see it.",
   tellThem: "Tell them",

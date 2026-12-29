@@ -16,6 +16,7 @@ import { fromIndia, inDays } from "@/lib/indiaTime";
 import { useText } from "@/lib/language";
 import { useOwner } from "@/lib/ownerStore";
 import { syncReminders } from "@/lib/remind";
+import { isOtherPhone } from "@/lib/asks";
 import { useAsks } from "@/lib/useAsks";
 import { useWide } from "@/lib/useLaptop";
 import { addTask, changeTask, openTask, removeTask, useOpenTaskId, useTasks } from "@/lib/taskStore";
@@ -115,7 +116,7 @@ export default function Home() {
               {newAsks.length > 0 && (
                 <section className="flex flex-col gap-3">
                   <Label>{t("newAsks")}</Label>
-                  {newAsks.map((ask) => <NewAskCard key={ask.id} ask={ask} now={now} onAnswered={replace} />)}
+                  {newAsks.map((ask) => <NewAskCard key={ask.id} ask={ask} otherPhone={isOtherPhone(ask, asks)} now={now} onAnswered={replace} />)}
                 </section>
               )}
               {failed && (

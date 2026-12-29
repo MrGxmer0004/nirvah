@@ -218,8 +218,12 @@ export async function nameOfOwner(ownerKey: string): Promise<string> {
 
 export type NewAsk = Pick<Ask, "from" | "language" | "text" | "suggestedAt" | "tellMe">;
 
+/** Made with the owner's key hash, which no asker knows, so nobody can work out a phone that gives Mummy's code. */
+const phoneCode = (keyHash: string, phone: string) =>
+  String(parseInt(hashOf(`${keyHash}:${phone}`).slice(0, 12), 16) % 10_000).padStart(4, "0");
+
 /** Saves the ask and returns its status code. */
-export async function addAsk(askCode: string, input: NewAsk): Promise<string> {
+export async function addAsk(askCode: string, input: NewAsk, phone = ""): Promise<string> {
   const { keyHash } = await readLink(askCode);
   // Counted before saving, so asks sent at the same moment cannot slip past the limit.
   if ((await database().count(KEYS.today(askCode), 2 * DAY_SECONDS)) > ASKS_A_DAY) {
@@ -227,6 +231,7 @@ export async function addAsk(askCode: string, input: NewAsk): Promise<string> {
   }
   const ask: Ask = {
     ...input,
+    ...(looksLikeCode(phone) ? { phoneCode: phoneCode(keyHash, phone) } : {}),
     id: newCode(),
     statusCode: newCode(),
     createdAt: new Date(Date.now()).toISOString(),

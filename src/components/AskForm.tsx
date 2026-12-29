@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { post } from "@/lib/api";
 import { askerText } from "@/lib/askerText";
-import { forgetSent, rememberSent, useSent } from "@/lib/askerMemory";
+import { forgetSent, phoneSecret, rememberSent, useSent } from "@/lib/askerMemory";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { dayAndTime, endOfDay, endOfWeek, inDays, indiaDay } from "@/lib/indiaTime";
 import { pickLanguage, useLanguage, useText } from "@/lib/language";
@@ -94,7 +94,7 @@ export function AskForm({ askCode, owner }: { askCode: string; owner: string }) 
     setProblem(null);
     try {
       const { statusCode } = await post<{ statusCode: string }>("/api/asks", {
-        askCode, from: { name: name.trim(), relation }, language, text, suggestedAt, tellMe,
+        askCode, from: { name: name.trim(), relation }, language, text, suggestedAt, tellMe, phone: phoneSecret(),
       });
       rememberSent(askCode, { statusCode, text: text.trim() });
       setText("");

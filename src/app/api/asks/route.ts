@@ -38,6 +38,6 @@ export async function POST(request: Request) {
 
   return fromStore(async () => ({
     // The text is only ever stored and shown. It is information, never an instruction.
-    statusCode: await addAsk(body.askCode, { from: { name, relation }, language, text, suggestedAt, tellMe: body.tellMe }),
+    statusCode: await addAsk(body.askCode, { from: { name, relation }, language, text, suggestedAt, tellMe: body.tellMe }, typeof body.phone === "string" ? body.phone : ""),
   }));
 }

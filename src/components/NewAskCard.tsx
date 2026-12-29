@@ -17,7 +17,7 @@ import { Button, Card, Problem, Tile, quoteStyle } from "./ui";
 const RELATIONS = { parent: "parent", family: "family", friend: "friend", other: null } as const;
 
 /** An ask nobody has answered yet. It becomes a task only when the user says yes. */
-export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: number; onAnswered: (ask: OwnerAsk) => void }) {
+export function NewAskCard({ ask, otherPhone, now, onAnswered }: { ask: OwnerAsk; otherPhone: boolean; now: number; onAnswered: (ask: OwnerAsk) => void }) {
   const { t, byTime, yesByTime, problem: problemText } = useText();
   const [mode, setMode] = useState<"answer" | "time" | "cannot">("answer");
   const [working, setWorking] = useState("");
@@ -74,7 +74,13 @@ export function NewAskCard({ ask, now, onAnswered }: { ask: OwnerAsk; now: numbe
           <h3 className="text-xl leading-snug font-medium break-words">{ask.from.name}</h3>
           {relation && <p className="leading-snug text-soft">{t(relation)}</p>}
         </div>
+        {ask.phoneCode && (
+          <p className={`ml-auto shrink-0 rounded-box px-3 py-1 tabular-nums ${otherPhone ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent"}`}>
+            {t("phoneCode", { code: ask.phoneCode })}
+          </p>
+        )}
       </div>
+      {otherPhone && <p className="rounded-box bg-warn-soft px-4 py-3 wrap-anywhere text-warn">{t("otherPhone", { name: ask.from.name })}</p>}
       <p className={`${quoteStyle} whitespace-pre-wrap`}>{ask.text.trim()}</p>
       <p className="flex gap-2 text-soft [&>svg]:mt-0.5"><ClockIcon />{suggestedAt ? byTime(suggestedAt) : t("noHurry")}</p>
       {passed && <p className="rounded-box bg-warn-soft px-4 py-3 text-warn">{t("timePassed")}</p>}
