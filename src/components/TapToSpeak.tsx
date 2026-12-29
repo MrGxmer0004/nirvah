@@ -24,7 +24,7 @@ export function TapToSpeak({
   disabled,
   language,
   prompt,
-  isName = false,
+  kind,
   onBusy,
   onText,
   onProblem,
@@ -33,8 +33,8 @@ export function TapToSpeak({
   language: AskLanguage;
   /** Instead of "Tap and speak". */
   prompt?: string;
-  /** Only a name is said, and it comes back in Devanagari. */
-  isName?: boolean;
+  /** "name": only a name is said, and it comes back in Devanagari. "recap" and "message": Dictate leaves out "umm" and corrections. */
+  kind?: "name" | "recap" | "message";
   /** True from the first tap until the words are there, so that nothing is sent without them. */
   onBusy: (busy: boolean) => void;
   onText: (text: string) => void;
@@ -159,7 +159,7 @@ export function TapToSpeak({
       if (!audio.size) return onProblem(words.micHeardNothing);
       const form = new FormData();
       form.append("file", audio, "recap");
-      if (isName) form.append("kind", "name");
+      if (kind) form.append("kind", kind);
       const { transcript } = await post<{ transcript: string }>("/api/transcribe", form);
       if (transcript) onText(transcript);
       else onProblem(words.micHeardNothing);

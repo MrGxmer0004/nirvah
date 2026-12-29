@@ -4,11 +4,15 @@ import { useState } from "react";
 import { tryHelpLink } from "@/lib/helpClient";
 import { useText } from "@/lib/language";
 import { findMyName, saveMyName, useNeedsName } from "@/lib/myName";
+import { addWords } from "@/lib/recording";
 import { textToSend, type SavedStep, type StepAction } from "@/lib/tasks";
 import { MessageLink } from "./MessageLink";
 import { SentQuestion } from "./SentQuestion";
+import { TapToSpeak } from "./TapToSpeak";
 import { CopyIcon, MessageIcon, Spinner, TickIcon } from "./icons";
-import { Button, Card, Tile, buttonStyles, fieldStyle, quoteStyle } from "./ui";
+import { Button, Card, Problem, Tile, buttonStyles, fieldStyle, quoteStyle } from "./ui";
+
+const MAX_SPOKEN = 1000;
 
 export function MessageCard({ step, tells = false, linked = false, onAction }: {
   step: SavedStep;
@@ -178,12 +182,14 @@ export function EditMessage({
   onSave: (to: string, phone: string, text: string) => void;
   onCancel: () => void;
 }) {
-  const { t } = useText();
+  const { t, language } = useText();
   const declined = step.state === "declined";
   const [to, setTo] = useState(declined ? "" : step.to);
   const [phone, setPhone] = useState(declined ? "" : step.phone);
   const [text, setText] = useState(step.text);
-  const ready = to.trim() && text.trim();
+  const [speaking, setSpeaking] = useState(false);
+  const [problem, setProblem] = useState("");
+  const ready = to.trim() && text.trim() && !speaking;
 
   return (
     <Card>
@@ -217,6 +223,15 @@ export function EditMessage({
             onChange={(event) => setText(event.target.value)}
           />
         </label>
+        <TapToSpeak
+          kind="message"
+          language={language}
+          disabled={false}
+          onBusy={setSpeaking}
+          onProblem={setProblem}
+          onText={(spoken) => setText((typed) => addWords(typed, spoken, Math.max(typed.length, MAX_SPOKEN)))}
+        />
+        {problem && <Problem>{problem}</Problem>}
         <div className="grid grid-cols-2 gap-3">
           <Button onClick={onCancel}>{t("cancel")}</Button>
           <Button type="submit" look="main" disabled={!ready}>{t("save")}</Button>
