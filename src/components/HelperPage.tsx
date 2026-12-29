@@ -84,14 +84,14 @@ function Question({ helpCode, page }: { helpCode: string; page: HelpPage }) {
       <Card>
         <p lang="hi-Latn" className={`${quoteStyle} whitespace-pre-wrap wrap-anywhere`}>{page.text}</p>
       </Card>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
         <Button look="main" disabled={sending !== null} onClick={() => send("yes")}>
           {sending === "yes" ? <><Spinner />{t("sending")}</> : <><TickIcon />{t("helpYes")}</>}
         </Button>
         <Button className="min-h-14 w-full" disabled={sending !== null} onClick={() => send("no")}>
           {sending === "no" ? <><Spinner />{t("sending")}</> : t("cannot")}
         </Button>
-        {problem && <Problem>{t(problem)}</Problem>}
+        {problem && <div className="lg:basis-full"><Problem>{t(problem)}</Problem></div>}
       </div>
       <label className="flex flex-col gap-1">
         <span className="font-medium">{t("helpNote")}</span>

@@ -27,6 +27,10 @@ export const lines: AppLines = {
   done: "हो गया",
   messageSent: "मैसेज भेज दिया",
   onlyYou: "यह काम आपको ही करना होगा",
+  howWorks: "Nirvah कैसे काम करता है",
+  howWorksSay: "बोलकर या लिखकर बताएँ कि किसी ने आपसे क्या करने को कहा।",
+  howWorksSend: "मदद चाहिए तो Nirvah मैसेज लिखता है। आप उसे देखकर भेजते हैं।",
+  howWorksTell: "काम हो जाने पर, जिसने कहा था उन्हें अपनी भाषा में खबर मिलती है।",
 
   // A new task
   askedTitle: "क्या किसी ने आपसे कुछ करने को कहा है?",

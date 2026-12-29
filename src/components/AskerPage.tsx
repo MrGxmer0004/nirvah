@@ -7,7 +7,7 @@ import { Card, Grey } from "./ui";
 /** The frame around the pages that people without the app see. */
 export function AskerPage({ loading, children }: { loading: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6">
+    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6 lg:max-w-172 lg:py-8">
       <header className="flex min-h-12 items-center">
         <p className="font-serif text-3xl tracking-tight">{APP_NAME}</p>
       </header>

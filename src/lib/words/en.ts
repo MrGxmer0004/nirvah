@@ -29,6 +29,10 @@ export const EN = {
   done: "Done",
   messageSent: "Message sent",
   onlyYou: "Only you can do this one",
+  howWorks: "How Nirvah works",
+  howWorksSay: "Say or type what someone asked you to do.",
+  howWorksSend: "If you need help, Nirvah writes the message. You check it and send it.",
+  howWorksTell: "When it's done, the person who asked hears about it in their own language.",
 
   // A new task
   askedTitle: "Did someone ask\u00a0you for something?",

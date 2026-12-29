@@ -106,7 +106,7 @@ function PlayReply({ statusCode, words, language }: { statusCode: string; words:
   return (
     <>
       <audio ref={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
-      <Button look="main" disabled={working} onClick={toggle}>
+      <Button look="main" className="lg:self-center" disabled={working} onClick={toggle}>
         {working ? <Spinner /> : playing ? <PauseIcon /> : <PlayIcon />}
         {working ? words.makingVoice : playing ? words.pause : words.play}
       </Button>

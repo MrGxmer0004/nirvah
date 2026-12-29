@@ -8,7 +8,7 @@ import { ShareLink } from "@/components/ShareLink";
 import { SuggestedTime, type Suggestion } from "@/components/SuggestedTime";
 import { CheckScreen } from "@/components/CheckScreen";
 import { TaskScreen } from "@/components/TaskScreen";
-import { ArrowLeftIcon, ArrowRightIcon, ClockIcon, PlusIcon, TickIcon } from "@/components/icons";
+import { ArrowLeftIcon, ArrowRightIcon, ClockIcon, PlusIcon, ShareIcon, TickIcon } from "@/components/icons";
 import { Accented, Button, Grey, Label, Problem, titleStyle } from "@/components/ui";
 import { post } from "@/lib/api";
 import { APP_NAME } from "@/lib/config";
@@ -17,6 +17,7 @@ import { useText } from "@/lib/language";
 import { useOwner } from "@/lib/ownerStore";
 import { syncReminders } from "@/lib/remind";
 import { useAsks } from "@/lib/useAsks";
+import { useWide } from "@/lib/useLaptop";
 import { addTask, changeTask, openTask, removeTask, useOpenTaskId, useTasks } from "@/lib/taskStore";
 import { shownTopic } from "@/lib/shownTask";
 import { mustCheckFirst, newTask, taskState, type SavedTask, type TaskState } from "@/lib/tasks";
@@ -39,6 +40,9 @@ function statusOf(task: SavedTask): LineKey {
   return state === "needs_approval" && task.steps.length === 0 ? "onlyYou" : STATUS[state];
 }
 
+/** On a PC everything sits in the middle, at most 1120 px wide. */
+const WIDTH = "lg:mx-auto lg:w-full lg:max-w-280 lg:px-10";
+
 export default function Home() {
   const text = useText();
   const { t } = text;
@@ -56,6 +60,8 @@ export default function Home() {
   const loading = checking && !newLink;
   // The box closes while something is waiting, but never once the user has started on it.
   const [adding, setAdding] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const wide = useWide();
 
   // A changed or finished task changes its reminders too. Tasks without reminders never leave the phone.
   useEffect(() => void syncReminders(), [tasks]);
@@ -67,7 +73,8 @@ export default function Home() {
     ...openTasks.flatMap((one) => one.understood.askedBy?.name ?? []),
   ]);
 
-  const boxOpen = !waiting || adding || draftText.trim() !== "";
+  // On a PC there is room for it next to the list.
+  const boxOpen = wide || !waiting || adding || draftText.trim() !== "";
 
   async function findTime({ id, understood }: SavedTask) {
     setWorking(true);
@@ -83,41 +90,50 @@ export default function Home() {
   }
 
   return (
-    <div lang={text.lang} className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6">
-      <header className="flex min-h-12 items-center justify-between gap-3">
-        {task && taskState(task) !== "closed" && <Button className="px-4!" onClick={() => openTask("")}><ArrowLeftIcon />{t("allTasks")}</Button>}
-        <p className="font-serif text-3xl tracking-tight">{APP_NAME}</p>
-        {!task && <LanguageMenu />}
+    <div lang={text.lang} className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-6 lg:max-w-none lg:gap-10 lg:p-0 lg:pb-12">
+      <header className="contents lg:block lg:border-b lg:border-line lg:bg-card">
+        <div className={`flex min-h-12 items-center justify-between gap-3 lg:justify-start lg:py-3 ${WIDTH}`}>
+          {task && taskState(task) !== "closed" && <Button className="px-4! lg:self-center" onClick={() => openTask("")}><ArrowLeftIcon />{t("allTasks")}</Button>}
+          <p className="font-serif text-3xl tracking-tight lg:order-first lg:mr-6">{APP_NAME}</p>
+          {(!task || wide) && <div className="contents lg:ml-auto lg:block"><LanguageMenu /></div>}
+          {wide && (
+            <Button className="self-center" onClick={() => { openTask(""); setSharing(true); }}><ShareIcon />{t("shareMyLink")}</Button>
+          )}
+        </div>
       </header>
-      <main className="flex flex-1 flex-col gap-8">
+      <main className={`flex flex-1 flex-col gap-8 ${WIDTH} ${task ? "" : "lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-16"}`}>
         {!task && (
           <>
-            {loading && (
-              <div role="status" aria-label={t("checkingAsks")} className="flex flex-col gap-6">
-                <Grey className="h-11 w-4/5" />
-                <Grey className="h-80 w-full" />
-              </div>
-            )}
-            {!loading && waiting && <h1 className={titleStyle}><Accented text={waiting} accent={t("waitingAccent")} /></h1>}
-            {newAsks.length > 0 && (
-              <section className="flex flex-col gap-3">
-                <Label>{t("newAsks")}</Label>
-                {newAsks.map((ask) => <NewAskCard key={ask.id} ask={ask} now={now} onAnswered={replace} />)}
-              </section>
-            )}
-            {failed && (
-              <div className="flex flex-col gap-3">
-                <Problem>{t("asksFailed")}</Problem>
-                <Button onClick={check}>{t("tryAgain")}</Button>
-              </div>
-            )}
-            <TaskList title={t("stillOpen")} tasks={openTasks} />
+            <div className="contents lg:col-start-2 lg:flex lg:flex-col lg:gap-8 lg:empty:hidden">
+              {loading && (
+                <div role="status" aria-label={t("checkingAsks")} className="flex flex-col gap-6">
+                  <Grey className="h-11 w-4/5" />
+                  <Grey className="h-80 w-full" />
+                </div>
+              )}
+              {!loading && waiting && <h1 className={titleStyle}><Accented text={waiting} accent={t("waitingAccent")} /></h1>}
+              {newAsks.length > 0 && (
+                <section className="flex flex-col gap-3">
+                  <Label>{t("newAsks")}</Label>
+                  {newAsks.map((ask) => <NewAskCard key={ask.id} ask={ask} now={now} onAnswered={replace} />)}
+                </section>
+              )}
+              {failed && (
+                <div className="flex flex-col gap-3">
+                  <Problem>{t("asksFailed")}</Problem>
+                  <Button onClick={check}>{t("tryAgain")}</Button>
+                </div>
+              )}
+              <TaskList title={t("stillOpen")} tasks={openTasks} />
+              {wide && !loading && !waiting && <HowItWorks />}
+            </div>
             {!loading && (
-              <div className={`flex flex-col ${boxOpen ? "gap-8" : "gap-3"}`}>
+              <div className="lg:col-start-1 lg:row-span-4 lg:row-start-1">
                 {boxOpen ? (
                   <div onFocusCapture={() => setAdding(true)} onPointerDownCapture={() => setAdding(true)}>
                     <AskScreen
-                      big={!waiting}
+                      // Further down a phone the box takes the focus when it opens. On a PC it is always there.
+                      big={!waiting || wide}
                       text={draftText}
                       onText={setDraftText}
                       onUnderstood={(transcript, understood) => {
@@ -134,10 +150,18 @@ export default function Home() {
                 ) : (
                   <Button className="w-full" onClick={() => setAdding(true)}><PlusIcon />{t("addYourself")}</Button>
                 )}
-                <ShareLink intro={!waiting} onMade={() => setNewLink(true)} />
               </div>
             )}
-            <TaskList title={t("finished")} tasks={tasks.filter((one) => taskState(one) === "closed")} />
+            {/* On a PC the button for this is at the top of the page. */}
+            {!loading && (!wide || !waiting || sharing) && (
+              // Two buttons under each other sit closer together than two parts of the page.
+              <div className={`lg:col-start-2 lg:mt-0 ${boxOpen ? "" : "-mt-5"}`}>
+                <ShareLink intro={!waiting} open={sharing} onOpen={setSharing} onMade={() => setNewLink(true)} />
+              </div>
+            )}
+            <div className="contents lg:col-start-2 lg:block lg:empty:hidden">
+              <TaskList title={t("finished")} tasks={tasks.filter((one) => taskState(one) === "closed")} />
+            </div>
           </>
         )}
         {task && checkingId === task.id && (
@@ -169,6 +193,24 @@ export default function Home() {
   );
 }
 
+/** For the empty half of a PC screen, before there is a first task. */
+function HowItWorks() {
+  const { t } = useText();
+  return (
+    <section className="flex flex-col gap-5 rounded-box border border-line bg-card p-8">
+      <h2 className="font-serif text-[1.75rem] leading-tight">{t("howWorks")}</h2>
+      <ol className="flex flex-col gap-5">
+        {(["howWorksSay", "howWorksSend", "howWorksTell"] as const).map((line, i) => (
+          <li key={line} className="flex gap-4">
+            <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft font-medium text-accent">{i + 1}</span>
+            <span className="pt-1">{t(line)}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function TaskList({ title, tasks }: { title: string; tasks: SavedTask[] }) {
   const { t, byTime } = useText();
   if (tasks.length === 0) return null;
@@ -181,7 +223,7 @@ function TaskList({ title, tasks }: { title: string; tasks: SavedTask[] }) {
             <button
               type="button"
               onClick={() => openTask(task.id)}
-              className={`flex min-h-12 w-full items-center gap-3 rounded-box border border-line px-4 py-3 text-left transition duration-100 active:scale-[0.98] active:bg-accent-soft motion-reduce:active:scale-100 ${task.closedAt ? "text-soft" : "bg-card"}`}
+              className={`flex min-h-12 w-full items-center gap-3 rounded-box border border-line px-4 py-3 cursor-pointer text-left transition duration-100 hover:border-accent hover:bg-good-soft active:scale-[0.98] active:bg-accent-soft motion-reduce:active:scale-100 ${task.closedAt ? "text-soft" : "bg-card"}`}
             >
               <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
                 <span className="w-full break-words">
