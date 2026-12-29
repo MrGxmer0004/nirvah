@@ -28,6 +28,8 @@ export function TapToSpeak({
   onBusy,
   onText,
   onProblem,
+  onAudio,
+  maxMs = MAX_MS,
 }: {
   disabled: boolean;
   language: AskLanguage;
@@ -37,8 +39,12 @@ export function TapToSpeak({
   kind?: "name" | "recap" | "message";
   /** True from the first tap until the words are there, so that nothing is sent without them. */
   onBusy: (busy: boolean) => void;
-  onText: (text: string) => void;
+  onText?: (text: string) => void;
   onProblem: (problem: string) => void;
+  /** Gets the recording itself. It is then not turned into words here. */
+  onAudio?: (recording: Blob) => void;
+  /** Stops by itself after this long. */
+  maxMs?: number;
 }) {
   const words = askerText(language);
   const { problem: problemText } = useText(language);
@@ -113,7 +119,7 @@ export function TapToSpeak({
       recording.onstart = () => {
         if (current.current !== take) return;
         take.startedAt = Date.now();
-        take.timer = setTimeout(() => recording.stop(), MAX_MS);
+        take.timer = setTimeout(() => recording.stop(), maxMs);
         setSeconds(0);
         go("recording");
       };
@@ -154,6 +160,10 @@ export function TapToSpeak({
   }
 
   async function write(audio: Blob) {
+    if (onAudio && audio.size) {
+      go("idle");
+      return onAudio(audio);
+    }
     go("writing");
     try {
       if (!audio.size) return onProblem(words.micHeardNothing);
@@ -161,7 +171,7 @@ export function TapToSpeak({
       form.append("file", audio, "recap");
       if (kind) form.append("kind", kind);
       const { transcript } = await post<{ transcript: string }>("/api/transcribe", form);
-      if (transcript) onText(transcript);
+      if (transcript) onText?.(transcript);
       else onProblem(words.micHeardNothing);
     } catch (error) {
       onProblem(problemText(error));

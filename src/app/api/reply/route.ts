@@ -1,7 +1,8 @@
 import { badRequest, sarvamFailed } from "@/lib/http";
 import { LANGUAGE_NAMES, type AskLanguage } from "@/lib/asks";
 import { buildReplyIn, sayNames, type AskerReply } from "@/lib/reply";
-import { speak } from "@/lib/speak";
+import { signReply } from "@/lib/ownVoice";
+import { speak, voiceLanguage } from "@/lib/speak";
 import type { ReplyInput } from "@/lib/types";
 
 const RELATIONS = ["parent", "family", "friend", "other"];
@@ -55,5 +56,7 @@ export async function POST(request: Request) {
     console.error("Voice failed.", error);
     return null;
   });
-  return Response.json({ text: reply.text, spoken, original: reply.original, translated: reply.translated, audioBase64 });
+  // Proof that these words are ours, so that a copied voice can say them and nothing else.
+  const signed = signReply(aloud, voiceLanguage(aloud, body.language), [body.askedBy.name, ...Object.values(body.names ?? {})]);
+  return Response.json({ signed, text: reply.text, spoken, original: reply.original, translated: reply.translated, audioBase64 });
 }

@@ -19,11 +19,16 @@ const VOICES: Record<AskLanguage, { speaker: string; pace: number }> = {
   "te-IN": { speaker: "kavitha_te_conversation", pace: 1 },
 };
 
+/**
+ * A reply that could not be translated is still in English, so an English voice has to read it.
+ * Hindi may come in Roman letters and still be Hindi.
+ */
+export const voiceLanguage = (text: string, language: AskLanguage): AskLanguage =>
+  language === "hi-IN" || inScriptOf(text, language) ? language : "en-IN";
+
 /** Returns the spoken text as a base64 MP3. */
 export async function speak(text: string, language: AskLanguage): Promise<string> {
-  // A reply that could not be translated is still in English, so an English voice has to read it.
-  // Hindi may come in Roman letters and still be Hindi.
-  const spoken = language === "hi-IN" || inScriptOf(text, language) ? language : "en-IN";
+  const spoken = voiceLanguage(text, language);
   return speakWith(text, spoken, VOICES[spoken]);
 }
 

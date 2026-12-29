@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useText } from "@/lib/language";
 import { NameFix } from "./NameFix";
-import { PauseIcon, PlayIcon } from "./icons";
+import { PlayButton } from "./PlayButton";
 import { Button, Card, quoteStyle } from "./ui";
 
 /** The reply to read and hear before it goes out. */
@@ -18,16 +18,8 @@ export function ReplyCard({ name, text, audioBase64, people, working, onNameSave
 }) {
   const { t } = useText();
   const [fixing, setFixing] = useState(false);
-  const audio = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
   // The words still work when this browser can't play the audio.
   const [broken, setBroken] = useState(false);
-
-  function toggle() {
-    if (!audio.current) return;
-    if (playing) audio.current.pause();
-    else audio.current.play().catch(() => setPlaying(false)); // a file that can't play reaches onError
-  }
 
   return (
     <Card aria-label={t("replyFor", { name })} className="flex flex-col gap-5">
@@ -36,19 +28,8 @@ export function ReplyCard({ name, text, audioBase64, people, working, onNameSave
       </p>
       {audioBase64 && !broken ? (
         <>
-          <audio
-            ref={audio}
-            src={`data:audio/mpeg;base64,${audioBase64}`}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onEnded={() => setPlaying(false)}
-            onError={() => setBroken(true)}
-          />
           <div className="grid grid-cols-2 gap-3">
-            <Button className="px-3!" onClick={toggle}>
-              {playing ? <PauseIcon /> : <PlayIcon />}
-              {t(playing ? "pause" : "listenFirst")}
-            </Button>
+            <PlayButton audioBase64={audioBase64} onBroken={() => setBroken(true)} />
             <Button className="px-3!" aria-expanded={fixing} disabled={working} onClick={() => setFixing(!fixing)}>{t("nameWrong")}</Button>
           </div>
           {fixing && <NameFix people={people} working={working} onSaved={onNameSaved} onCancel={() => setFixing(false)} />}
