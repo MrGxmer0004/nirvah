@@ -99,7 +99,11 @@ People can also ask you directly. Share your own link, and they write or say wha
 
 ### Reminders with a mood
 
-The alert didn't come through in our demo recording, so here is what it says. It did arrive on a phone when we tested it on 28 December. You pick a mood, or choose **Surprise me**. These are real lines from the app, for one task that Mummy asked for:
+The alert didn't come through in our demo recording, so here is what it says. It did arrive on a phone when we tested it on 28 December. You pick a mood, or choose **Surprise me**. These are real lines from the app, for one task that Mummy asked for.
+
+![Four alerts for one task from Mummy: soft, funny, dramatic and proud](docs/reminder-moods.png)
+
+We drew this picture with the app's own titles and lines. It is not a phone screenshot.
 
 | Mood | The alert | In English |
 |---|---|---|
