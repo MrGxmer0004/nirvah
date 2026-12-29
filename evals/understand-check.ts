@@ -94,6 +94,19 @@ async function asks() {
   assert.equal(await summary("Aryan, please fill my form.", "Fill Aryan's form"), "Fill Mummy's form");
   assert.equal(await summary("Aryan, please fill my form.", "Fill Aryan's mother's form"), "Fill Mummy's form");
   assert.equal(await summary("Please fill Aryan's form for my office.", "Fill Aryan's form"), "Fill Aryan's form");
+  // A friend's own "my" elsewhere must not turn Aryan's bedroom into the friend's.
+  for (const words of ["My friend, I need a lamp for aryans bedroom", "Get my lamp for aryan bedroom", "Mera ek kaam hai, aryan bedroom ke liye lamp", "a lamp in my friend aryan s bedroom", "Mera lamp Aryan ke bedroom mein lagana hai"]) {
+    assert.equal(await summary(words, "Get a lamp for Aryan's bedroom"), "Get a lamp for Aryan's bedroom", words);
+  }
+  for (const wrong of ["Get a plumber for Mummy's bedroom", "Get a plumber for the bedroom"]) {
+    for (const words of ["I need a plumber for Aryan's bedroom", "plumber chahiye aryans bedroom ke liye", "Aryan ke bedroom ke liye plumber bula do", "my friend, a plumber for aryan bedroom"]) {
+      assert.equal(await summary(words, wrong), "Get a plumber for Aryan's bedroom", words);
+    }
+    assert.equal(await summary("Aryan, a plumber for my bedroom", "Get a plumber for Mummy's bedroom"), "Get a plumber for Mummy's bedroom");
+  }
+  for (const words of ["hey aryan fill my form", "Bhai aryan mera form bhar do", "Fill my form Aryan", "Please fill my form, Aryan, by Friday"]) {
+    assert.equal(await summary(words, "Fill Aryan's form"), "Fill Mummy's form", words);
+  }
   console.log("✓ \"my form\" from Mummy is Mummy's form");
 }
 

@@ -33,6 +33,9 @@ Who is who:
   writer speaks to them. "Kabir, mere plants ko paani de dena" to a user called Kabir
   means: the user waters the plants. So the summary never says "Ask Kabir to", and no
   step is ever for the user.
+- But a thing that the words give to the user by name is the user's own. "Kabir's room"
+  or "Kabir ka room" from Meena, to a user called Kabir, is "Kabir's room" in the summary
+  and in every text, never "Meena's room" and never only "the room".
 - The writer is given. Never look for another one in the words.
 
 Rules:
@@ -122,15 +125,59 @@ function withoutGuessedOwner(summary: string, words: string, writer: string): st
   return summary.replace(new RegExp(`(?<![\\p{L}\\p{M}])${escaped(writer)}['’]s(?= )`, "giu"), "the");
 }
 
-/** "Aryan, please fill my form" from Mummy is about Mummy's form, never Aryan's. */
-function writersOwn(summary: string, words: string, writer: string, owner: string): string {
+const POSSESSIVE = /^(s|ka|ke|ki|का|के|की)$/i;
+const BEFORE_OWNER = /^(for|in|at|of|to|from|near|inside|outside)$/i;
+
+/** Do the words give this thing to the user? "Aryan's room", "aryans room", "Aryan ka room", "for Aryan room". Not "Aryan, my room". */
+function saysUsers(words: string, owner: string, thing: string): boolean {
   const spoken = words.split(/\s+/);
-  const isTheirs = spoken.some((word, i) =>
-    isUser(word.replace(/['’]s\b.*|[^\p{L}\p{M}]/gu, ""), owner) && (/['’]s\b/i.test(word) || /^(ka|ke|ki|का|के|की)$/i.test(spoken[i + 1] ?? "")));
-  if (!SAYS_WHOSE.test(words) || isTheirs) return summary;
+  const plain = (word = "") => word.replace(/['’]s(?![\p{L}\p{M}]).*|[^\p{L}\p{M}]/gu, "");
+  return spoken.some((word, i) => {
+    const name = plain(word);
+    if (!isUser(name, owner)) return /s$/i.test(name) && isUser(name.slice(0, -1), owner);
+    if (/['’]s(?![\p{L}\p{M}])/iu.test(word)) return true;
+    // "Aryan, get my lamp" only speaks to them.
+    if (/[^\p{L}\p{M}]$/u.test(word) || i === spoken.length - 1) return false;
+    const next = plain(spoken[i + 1]);
+    return POSSESSIVE.test(next) || BEFORE_OWNER.test(plain(spoken[i - 1])) || (i > 0 && next.toLowerCase() === thing.toLowerCase());
+  });
+}
+
+/** "Aryan, please fill my form" from Mummy is about Mummy's form, never Aryan's. But "Aryan's bedroom" stays Aryan's. */
+function writersOwn(summary: string, words: string, writer: string, owner: string): string {
+  if (!SAYS_WHOSE.test(words)) return summary;
   // "Aryan's mother's form" is the same person twice.
-  return summary.replace(/([\p{L}\p{M}]+)['’]s(?:\s+(?:mother|mom|mum|mummy|father|dad|papa|friend)['’]s)?(?= )/giu,
-    (whole, name: string) => (isUser(name, owner) ? `${writer}'s` : whole));
+  return summary.replace(/([\p{L}\p{M}]+)['’]s(?:\s+(?:mother|mom|mum|mummy|father|dad|papa|friend)['’]s)?(?=\s+([\p{L}\p{M}]+))/giu,
+    (whole, name: string, thing: string) => (isUser(name, owner) && !saysUsers(words, owner, thing) ? `${writer}'s` : whole));
+}
+
+/** What the words give to the user: "bedroom" in "Aryan's bedroom", "aryans bedroom" and "Aryan ke bedroom". */
+function thingsOfUser(words: string, owner: string): string[] {
+  const spoken = words.split(/\s+/);
+  const plain = (word = "") => word.replace(/['’]s(?![\p{L}\p{M}]).*|[^\p{L}\p{M}]/gu, "");
+  return spoken.flatMap((word, i) => {
+    const thing = plain(spoken[i + 1]);
+    const next = POSSESSIVE.test(thing) ? plain(spoken[i + 2]) : thing;
+    const isTheirs = saysUsers(spoken.slice(Math.max(0, i - 1), i + 2).join(" "), owner, "");
+    const isOwner = isUser(plain(word), owner) || (/s$/i.test(plain(word)) && isUser(plain(word).slice(0, -1), owner));
+    // "Aryan's bedroom and my bedroom" could be either one.
+    const alsoWriters = new RegExp(`(my|our|mer[aei]|hamar[aei]|मेर[ाीे])\\s+${escaped(next)}(?![\\p{L}\\p{M}])`, "iu").test(words);
+    return isOwner && isTheirs && next.length > 2 && !alsoWriters ? [next] : [];
+  });
+}
+
+/** The model sometimes gives "Aryan's bedroom" to the friend who wrote. This gives it back. */
+function givenBack(text: string, things: string[], writer: string, owner: string): string {
+  return things.reduce((fixed, thing) => fixed.replace(
+    new RegExp(`(?<![\\p{L}\\p{M}])${escaped(writer)}(['’]s|\\s+(?:ka|ke|ki))(?=\\s+${escaped(thing)}(?![\\p{L}\\p{M}]))`, "giu"),
+    (_, ending: string) => owner + ending,
+  ), text);
+}
+
+/** "Get a plumber for the bedroom" leaves out whose it is, and then a plumber on the phone can't know. */
+function withOwnerNamed(summary: string, things: string[], owner: string): string {
+  if (summary.toLowerCase().includes(owner.toLowerCase())) return summary;
+  return things.reduce((fixed, thing) => fixed.replace(new RegExp(`\\bthe (?=${escaped(thing)}(?![\\p{L}\\p{M}]))`, "iu"), `${owner}'s `), summary);
 }
 
 function check(value: unknown, words: string, from: Asker, owner: string): Understood {
@@ -138,7 +185,9 @@ function check(value: unknown, words: string, from: Asker, owner: string): Under
   if (raw?.sensitive === true) return SENSITIVE;
   if (typeof raw?.hasRequest !== "boolean") throw new SarvamError("Nirvah could not work that out.", true);
   if (!raw.hasRequest) return NO_REQUEST;
-  const summary = withoutGuessedOwner(writersOwn(forTheUser(clean(raw.summary), owner), words, from.name, owner), words, from.name);
+  const things = thingsOfUser(words, owner);
+  const said = writersOwn(forTheUser(clean(raw.summary), owner), words, from.name, owner);
+  const summary = withOwnerNamed(withoutGuessedOwner(givenBack(said, things, from.name, owner), words, from.name), things, owner);
   if (!summary) throw new SarvamError("Nirvah could not work that out.", true);
 
   const blocker = clean(raw.blocker) || null;
@@ -146,7 +195,8 @@ function check(value: unknown, words: string, from: Asker, owner: string): Under
   const dueWasSaid = NOT_ROMAN.test(words) || words.toLowerCase().includes(due.toLowerCase());
   // Nirvah never writes to the user. "Shop" alone is nobody the user could write to.
   const steps = checkSteps(raw.steps, words, from.name, blocker !== null)
-    .filter((step) => !/^(the )?(shop|store|dukaa?n|shopkeeper)$/i.test(step.to) && !isUser(step.to, owner));
+    .filter((step) => !/^(the )?(shop|store|dukaa?n|shopkeeper)$/i.test(step.to) && !isUser(step.to, owner))
+    .map((step) => ({ ...step, text: givenBack(step.text, things, from.name, owner) }));
   const tell = tellKind(summary, steps.map(({ to }) => to), true);
   return {
     hasRequest: true,
