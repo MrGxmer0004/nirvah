@@ -11,6 +11,17 @@ function subscribe(changed: () => void) {
   return () => query.removeEventListener("change", changed);
 }
 
+// Room for two columns. The same width as "lg:" in the styles.
+const WIDE = "(min-width: 64rem)";
+
+function onWidth(changed: () => void) {
+  const query = matchMedia(WIDE);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
+
+export const useWide = () => useSyncExternalStore(onWidth, () => matchMedia(WIDE).matches, () => false);
+
 export const useLaptop = () => useSyncExternalStore(subscribe, () => matchMedia(LAPTOP).matches, () => false);
 
 export const useAndroid = () => useSyncExternalStore(() => () => {}, () => /Android/.test(navigator.userAgent), () => false);

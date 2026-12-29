@@ -1,15 +1,16 @@
 import type { ComponentProps } from "react";
 import { ShieldIcon } from "./icons";
 
+// On a PC a button is as wide as its words, and it answers to the mouse.
 const BASE =
-  "inline-flex min-h-13 items-center justify-center gap-2 rounded-box px-5 py-3 text-center font-medium text-balance select-none transition duration-100 not-disabled:active:scale-[0.98] motion-reduce:active:scale-100! disabled:cursor-not-allowed";
+  "inline-flex cursor-pointer lg:w-auto lg:self-start lg:px-6 min-h-13 items-center justify-center gap-2 rounded-box px-5 py-3 text-center font-medium text-balance select-none transition duration-100 not-disabled:active:scale-[0.98] motion-reduce:active:scale-100! disabled:cursor-not-allowed";
 // A button that can't be pressed yet still has words that are easy to read.
 const OFF = "disabled:border-transparent disabled:bg-accent-soft disabled:text-soft";
 
 export const buttonStyles = {
-  main: `${BASE} ${OFF} min-h-14 w-full bg-accent text-white not-disabled:active:bg-ink`,
-  second: `${BASE} ${OFF} border border-line bg-card text-ink not-disabled:active:bg-accent-soft`,
-  quiet: `${BASE} text-soft underline underline-offset-4 not-disabled:active:text-ink disabled:no-underline`,
+  main: `${BASE} ${OFF} min-h-14 w-full bg-accent text-white not-disabled:hover:bg-ink not-disabled:active:bg-ink`,
+  second: `${BASE} ${OFF} border border-line bg-card text-ink not-disabled:hover:border-accent not-disabled:hover:bg-good-soft not-disabled:active:bg-accent-soft`,
+  quiet: `${BASE} text-soft underline underline-offset-4 not-disabled:hover:text-ink not-disabled:active:text-ink disabled:no-underline`,
 };
 
 // Other languages have longer words and taller letters than English, and a word must not be cut in half.
@@ -106,9 +107,9 @@ export function BigTick() {
 /** Fills the screen: what it says sits in the middle, and the buttons stay near the thumb. */
 export function Screen({ lang, children, buttons }: { lang?: string; children: React.ReactNode; buttons?: React.ReactNode }) {
   return (
-    <div lang={lang} className="fade-in flex flex-1 flex-col gap-6">
+    <div lang={lang} className="fade-in flex flex-1 flex-col gap-6 lg:mx-auto lg:my-auto lg:w-full lg:max-w-160 lg:flex-none">
       <div className="my-auto flex flex-col gap-4">{children}</div>
-      {buttons && <div className="flex flex-col gap-3">{buttons}</div>}
+      {buttons && <div className="flex flex-col gap-3 lg:flex-row lg:justify-center">{buttons}</div>}
     </div>
   );
 }
@@ -153,7 +154,7 @@ export function Choices<T extends string>({
         {options.map(([option, label]) => (
           <label
             key={option}
-            className={`relative flex min-h-14 grow basis-[calc(50%-0.375rem)] cursor-pointer items-center rounded-box border bg-card px-4 py-2 font-medium transition duration-100 active:scale-[0.98] motion-reduce:active:scale-100 ${problem ? "border-warn" : "border-line"} has-checked:border-accent has-checked:bg-accent-soft has-checked:text-accent has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-3 has-focus-visible:outline-accent`}
+            className={`relative flex min-h-14 grow basis-[calc(50%-0.375rem)] cursor-pointer items-center rounded-box border bg-card px-4 py-2 font-medium transition duration-100 hover:border-accent active:scale-[0.98] motion-reduce:active:scale-100 ${problem ? "border-warn" : "border-line"} has-checked:border-accent has-checked:bg-accent-soft has-checked:text-accent has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-3 has-focus-visible:outline-accent`}
           >
             <input type="radio" className="sr-only" name={name} checked={value === option} onChange={() => onChoose(option)} />
             {label}

@@ -27,6 +27,10 @@ export const lines: AppLines = {
   done: "થઈ ગયું",
   messageSent: "મેસેજ મોકલી દીધો",
   onlyYou: "આ કામ તમારે જ કરવું પડશે",
+  howWorks: "Nirvah કેવી રીતે કામ કરે છે",
+  howWorksSay: "કોઈએ તમને શું કરવા કહ્યું તે બોલો અથવા લખો.",
+  howWorksSend: "મદદ જોઈએ તો Nirvah મેસેજ લખે છે. તમે જોઈને મોકલો છો.",
+  howWorksTell: "કામ થઈ જાય ત્યારે, જેમણે કહ્યું હતું તેમને પોતાની ભાષામાં ખબર મળે છે.",
 
   // A new task
   askedTitle: "શું કોઈએ તમને કંઈ કરવાનું કહ્યું છે?",
@@ -112,6 +116,21 @@ export const lines: AppLines = {
   addToCalendar: "કૅલેન્ડરમાં ઉમેરો",
   calendarFile: "કૅલેન્ડર ફાઇલ",
   openCalendarFile: "હમણાં મળેલી ફાઇલ ખોલો, તમારું કૅલેન્ડર તેને ઉમેરી લેશે.",
+  findHow: "કેવી રીતે કરવું તે જાણો",
+  howHint: "Nirvah વેબ પર તેની રીત શોધે છે.",
+  howLooking: "શોધી રહ્યા છીએ. એક મિનિટ લાગી શકે છે.",
+  howTitle: "આ કેવી રીતે થાય છે",
+  howUnsure: "Nirvah ને આ વિશે પૂરી ખાતરી નથી.",
+  howPapers: "સાથે લઈ જાઓ",
+  howWhere: "ક્યાં જવું",
+  howSources: "આ માહિતી ક્યાંથી છે",
+  howCheck: "AI એ આ વેબ પર શોધ્યું છે. જતાં પહેલાં ઑફિસમાં પૂછી લો.",
+  howFailed: "Nirvah ને સ્પષ્ટ જવાબ ન મળ્યો. ફરી પ્રયાસ કરો, અથવા ઑફિસમાં પૂછો.",
+  howFive: "આજના 5 પ્રશ્નો થઈ ગયા. કાલે ફરી પ્રયાસ કરો.",
+  howSixty: "Nirvah આજના 60 પ્રશ્નોના જવાબ આપી ચૂક્યું છે. કાલે ફરી પ્રયાસ કરો.",
+  howSecret: "Nirvah પાસવર્ડ કે કોડ વિશે કંઈ શોધતું નથી.",
+  howNotSetUp: "માહિતી શોધવાની સુવિધા હજી ચાલુ થઈ નથી.",
+  howNotStarted: "Nirvah આ શોધી ન શક્યું. એક મિનિટ પછી ફરી પ્રયાસ કરો.",
 
   // Messages
   messageTo: "{name} માટે મેસેજ",

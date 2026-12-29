@@ -9,10 +9,9 @@ import { MessageLink } from "./MessageLink";
 import { Button, Card, Problem, Tile, buttonStyles, fieldStyle } from "./ui";
 
 /** The user's own link. With `intro` it also says what the link is for. */
-export function ShareLink({ intro, onMade }: { intro: boolean; onMade: () => void }) {
+export function ShareLink({ intro, open, onOpen: setOpen, onMade }: { intro: boolean; open: boolean; onOpen: (open: boolean) => void; onMade: () => void }) {
   const { t, problem: problemText } = useText();
   const { askCode, ended } = useOwner();
-  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState("");
@@ -77,7 +76,7 @@ export function ShareLink({ intro, onMade }: { intro: boolean; onMade: () => voi
   const canShare = "share" in navigator;
 
   return (
-    <div ref={card} className="scroll-mt-6">
+    <div ref={card} className="scroll-mt-6" onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
       <Card aria-label={t("shareMyLink")} className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <Tile><ShareIcon /></Tile>
