@@ -302,6 +302,14 @@ export const EN = {
   callNotStarted: "The call could not be started. Try again in a few minutes.",
   callPrivate: "Nirvah makes no calls about payments, passwords or codes.",
   callTenToday: "Nirvah has made its 10 calls for today. Try again tomorrow.",
+  callJudges: "Real calls are open to judges only, with a passcode. Anyone can see an example.",
+  callCode: "Passcode",
+  callPersonAgreed: "This person has agreed to get this call.",
+  writeCode: "Type the passcode.",
+  tickAgreed: "Ask them first, then tick this.",
+  callWrongCode: "That passcode is wrong. Nobody was called.",
+  callTenWrong: "That's 10 wrong passcodes today. Try again tomorrow.",
+  callOnlyMobile: "Nirvah only calls Indian mobile numbers.",
 
   // What went wrong
   failed: "That didn't work. Try again.",

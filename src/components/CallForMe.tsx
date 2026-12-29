@@ -18,6 +18,10 @@ const ASK_FOR_MS = 5 * 60 * 1000;
 
 type Form = Record<CallField, string>;
 
+/** What a judge gives with a call. It stays in this component's memory and is never saved. */
+interface Judge { code: string; agreed: boolean }
+const NO_JUDGE: Judge = { code: "", agreed: false };
+
 const FIELDS: { field: CallField; label: LineKey; hint?: LineKey; example?: LineKey; input: React.ComponentProps<"input"> }[] = [
   { field: "ownerName", label: "callOwner", input: { autoComplete: "given-name" } },
   { field: "contactName", label: "callWho", input: { placeholder: "Ramesh" } },
@@ -62,8 +66,16 @@ function StepTitle({ children }: { children: React.ReactNode }) {
   return <h2 ref={heading} tabIndex={-1} className="font-serif text-[1.75rem] leading-tight wrap-anywhere outline-none!">{children}</h2>;
 }
 
-function CallForm({ start, onReady, onCancel }: { start: Form; onReady: (form: Form) => void; onCancel: () => void }) {
+function CallForm({ start, startJudge, needsCode, onReady, onCancel }: {
+  start: Form;
+  startJudge: Judge;
+  needsCode: boolean;
+  onReady: (form: Form, judge: Judge) => void;
+  onCancel: () => void;
+}) {
   const [form, setForm] = useState(start);
+  const [judge, setJudge] = useState(startJudge);
+  const [tried, setTried] = useState(false);
   const [problems, setProblems] = useState<Partial<Record<CallField, string>>>({});
   const element = useRef<HTMLFormElement>(null);
   const text = useText();
@@ -77,14 +89,38 @@ function CallForm({ start, onReady, onCancel }: { start: Form; onReady: (form: F
       onSubmit={(event) => {
         event.preventDefault();
         const read = readCallRequest(form);
-        if ("request" in read) return onReady(form);
-        setProblems(read.problems);
-        const first = FIELDS.find(({ field }) => read.problems[field]);
-        element.current?.querySelector<HTMLInputElement>(`[name="${first?.field}"]`)?.focus();
+        const wrong = "request" in read ? {} : read.problems;
+        const noCode = needsCode && !judge.code.trim();
+        const first = noCode ? "code" : FIELDS.find(({ field }) => wrong[field])?.field ?? (needsCode && !judge.agreed ? "agreed" : null);
+        if (first === null) return onReady(form, judge);
+        setProblems(wrong);
+        setTried(true);
+        element.current?.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
       }}
     >
       <StepTitle>{t("callForMe")}</StepTitle>
-      <p className="rounded-box bg-page px-4 py-3">{t("callTestVersion")}</p>
+      <p className="rounded-box bg-page px-4 py-3">{t(needsCode ? "callJudges" : "callTestVersion")}</p>
+      {needsCode && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="call-code" className="font-medium">{t("callCode")}</label>
+          {/* Not a password field, because the browser would offer to save it. */}
+          <input
+            id="call-code"
+            name="code"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            className={fieldStyle}
+            value={judge.code}
+            aria-required
+            aria-invalid={tried && !judge.code.trim()}
+            aria-describedby={tried && !judge.code.trim() ? "call-code-problem" : undefined}
+            onChange={(event) => setJudge({ ...judge, code: event.target.value })}
+          />
+          {tried && !judge.code.trim() && <Problem id="call-code-problem">{t("writeCode")}</Problem>}
+        </div>
+      )}
       {FIELDS.map(({ field, label, hint, example, input }) => {
         const about = [hint && `call-${field}-hint`, problems[field] && `call-${field}-problem`].filter(Boolean).join(" ");
         return (
@@ -111,6 +147,23 @@ function CallForm({ start, onReady, onCancel }: { start: Form; onReady: (form: F
           </div>
         );
       })}
+      {needsCode && (
+        <div className="flex flex-col gap-1">
+          <label className="flex min-h-13 cursor-pointer items-center gap-3">
+            <input
+              type="checkbox"
+              name="agreed"
+              className="size-6 shrink-0 accent-accent"
+              checked={judge.agreed}
+              aria-required
+              aria-describedby={tried && !judge.agreed ? "call-agreed-problem" : undefined}
+              onChange={(event) => setJudge({ ...judge, agreed: event.target.checked })}
+            />
+            <span>{t("callPersonAgreed")}</span>
+          </label>
+          {tried && !judge.agreed && <Problem id="call-agreed-problem">{t("tickAgreed")}</Problem>}
+        </div>
+      )}
       <div className="flex flex-wrap gap-3">
         <Button className="grow" onClick={onCancel}>{t("cancel")}</Button>
         <Button type="submit" look="main" className="w-auto! grow">{t("goOn")}</Button>
@@ -119,8 +172,9 @@ function CallForm({ start, onReady, onCancel }: { start: Form; onReady: (form: F
   );
 }
 
-function Preview({ request, pretend, onStarted, onChange }: {
+function Preview({ request, judge, pretend, onStarted, onChange }: {
   request: CallRequest;
+  judge: Judge;
   pretend: boolean;
   onStarted: (id: string) => void;
   onChange: () => void;
@@ -137,7 +191,7 @@ function Preview({ request, pretend, onStarted, onChange }: {
     setStarting(true);
     setProblem("");
     try {
-      onStarted((await post<{ id: string }>("/api/calls", request)).id);
+      onStarted((await post<{ id: string }>("/api/calls", { ...request, ...judge })).id);
     } catch (error) {
       // Only an answer from our server means that nobody was called.
       setProblem(error instanceof ApiError && error.message
@@ -288,16 +342,17 @@ export function CallForMe({ task }: { task: SavedTask }) {
   const { call } = task;
   const { t } = useText();
   const allowed = canCall(task);
-  const [server, setServer] = useState<{ ready: boolean; pretend: boolean } | null>(null);
+  const [server, setServer] = useState<{ ready: boolean; pretend: boolean; code: boolean } | null>(null);
   const [step, setStep] = useState<"closed" | "example" | "form" | "preview">("closed");
   const [form, setForm] = useState<Form | null>(null);
+  const [judge, setJudge] = useState(NO_JUDGE);
   const lost = useAnswer(task.id, call);
 
   useEffect(() => {
     if (!allowed) return;
     let left = false;
     // Without an answer the button stays away.
-    get<{ ready: boolean; pretend: boolean }>("/api/calls").then((answer) => { if (!left) setServer(answer); }, () => {});
+    get<{ ready: boolean; pretend: boolean; code: boolean }>("/api/calls").then((answer) => { if (!left) setServer(answer); }, () => {});
     return () => { left = true; };
   }, [allowed]);
 
@@ -306,7 +361,9 @@ export function CallForMe({ task }: { task: SavedTask }) {
   async function open(next: "form" | "preview", someoneElse = false) {
     const start = startForm(task, await findMyName());
     setForm(someoneElse ? { ...start, contactName: "", phone: "" } : start);
-    setStep(next);
+    // Someone else has to be asked first. And after a reload the passcode is gone.
+    if (someoneElse) setJudge({ ...judge, agreed: false });
+    setStep(server?.code && !(judge.code && judge.agreed) ? "form" : next);
     if (call) forget();
   }
 
@@ -366,6 +423,7 @@ export function CallForMe({ task }: { task: SavedTask }) {
       {step === "preview" && "request" in read ? (
         <Preview
           request={read.request}
+          judge={judge}
           pretend={server.pretend}
           onChange={() => setStep("form")}
           onStarted={(id) => {
@@ -382,9 +440,12 @@ export function CallForMe({ task }: { task: SavedTask }) {
       ) : (
         <CallForm
           start={form}
+          startJudge={judge}
+          needsCode={server.code}
           onCancel={() => setStep("closed")}
-          onReady={(ready) => {
+          onReady={(ready, withJudge) => {
             setForm(ready);
+            setJudge(withJudge);
             setStep("preview");
           }}
         />

@@ -5,7 +5,7 @@ import { GET as readRoute } from "../src/app/api/calls/[id]/route";
 import { POST as resultRoute } from "../src/app/api/calls/result/[secret]/route";
 import { POST as startRoute } from "../src/app/api/calls/route";
 import { indianPhone, isPrivate, readCallRequest, type CallResult, type CallView } from "../src/lib/calls";
-import { callsReady, pretendCall, readPretend } from "../src/lib/caller";
+import { callsReady, needsCode, pretendCall, readPretend } from "../src/lib/caller";
 import { database } from "../src/lib/store";
 
 // Made-up numbers and settings.
@@ -57,9 +57,9 @@ globalThis.fetch = async (url, options) => {
   return answer();
 };
 
-const post = (body: unknown) => new Request("https://test.invalid", { method: "POST", body: JSON.stringify(body) });
-async function start(changes: object = {}) {
-  const response = await startRoute(post({ ...CALL, ...changes }));
+const post = (body: unknown, from = "10.0.0.1") => new Request("https://test.invalid", { method: "POST", body: JSON.stringify(body), headers: { "x-real-ip": from } });
+async function start(changes: object = {}, from?: string) {
+  const response = await startRoute(post({ ...CALL, ...changes }, from));
   return { status: response.status, ...((await response.json()) as { id?: string; error?: string }) };
 }
 const send = (payload: unknown, secret = SECRET) => resultRoute(post(payload), { params: Promise.resolve({ secret }) });
@@ -238,6 +238,71 @@ async function main() {
   delete process.env.VERCEL_ENV;
   assert.ok(!callsReady(), "a build on a laptop neither calls nor pretends");
   process.env.VERCEL_ENV = "production";
+
+  // The passcode for judges.
+  const CODE = "made-up-code-1";
+  const WRONG = "wrong-code-guess";
+  const judge = { phone: "98000 00003", code: CODE, agreed: true };
+  const notListed = "This is a test version. Nirvah can only call numbers that agreed to take part.";
+  const wrongCode = "That passcode is wrong. Nobody was called.";
+  const tooMany = "That's 10 wrong passcodes today. Try again tomorrow.";
+  sent = [];
+  at("11:00");
+  // Without the setting, or with a short one, only our list may be called, whatever is sent.
+  for (const setting of [undefined, "", "short", "       a       "]) {
+    if (setting === undefined) delete process.env.CALL_JUDGE_CODE;
+    else process.env.CALL_JUDGE_CODE = setting;
+    assert.ok(!needsCode(), setting);
+    has(await start({ ...judge, code: setting ?? CODE }), { status: 403, error: notListed });
+  }
+  assert.equal(sent.length, 0);
+  assert.equal((await start()).status, 200, "the list works as before");
+
+  process.env.CALL_JUDGE_CODE = CODE;
+  delete process.env.CALL_ALLOWED_NUMBERS;
+  assert.ok(callsReady() && needsCode(), "an empty list does not hide the button");
+  process.env.CALL_ALLOWED_NUMBERS = SETTINGS.CALL_ALLOWED_NUMBERS;
+  at("11:00");
+  sent = [];
+  // No code, no tick, a wrong code and a landline: nobody is called, also not a number on the list.
+  for (const phone of ["98000 00001", "98000 00003"]) {
+    has(await start({ phone }), { status: 400, error: "Type the passcode." });
+    has(await start({ phone, code: 12345678, agreed: true }), { status: 400, error: "Type the passcode." });
+    has(await start({ phone, code: CODE }), { status: 400, error: "Ask them first, then tick this." });
+    has(await start({ phone, code: CODE, agreed: "true" }), { status: 400, error: "Ask them first, then tick this." });
+    has(await start({ phone, code: WRONG, agreed: true }), { status: 403, error: wrongCode });
+    has(await start({ phone, code: CODE.toUpperCase(), agreed: true }), { status: 403, error: wrongCode });
+  }
+  has(await start({ ...judge, phone: "11 2345 6789" }), { status: 400, error: "Nirvah only calls Indian mobile numbers." });
+  assert.equal(sent.length, 0);
+  // The right code rings any mobile number. The wrong ones above did not count as calls.
+  for (let i = 0; i < 10; i += 1) assert.equal((await start(judge)).status, 200, `call ${i + 1}`);
+  assert.equal(JSON.parse(sent[0].body).user_config.user_phone_number, "+919800000003");
+  assert.ok(!sent.some(({ url, body }) => (url + body).includes(CODE)), "the code goes nowhere else");
+  has(await start(judge), { status: 429, error: "Nirvah has made its 10 calls for today. Try again tomorrow." });
+  // It lifts no other rule.
+  for (const clock of ["08:59", "21:00"]) {
+    at(clock);
+    has(await start(judge), { status: 403, error: "Nirvah only calls people between 9 AM and 8 PM." });
+  }
+  at("11:00");
+  assert.equal((await start({ ...judge, task: "Send me the OTP" })).status, 400);
+  // After 10 wrong codes, also sent at the same moment, even the right one is refused there. Other people may go on.
+  sent = [];
+  const guesses = await Promise.all(Array.from({ length: 15 }, () => start({ ...judge, code: WRONG }, "10.0.0.2")));
+  assert.equal(guesses.filter(({ error }) => error === wrongCode).length, 10);
+  assert.equal(guesses.filter(({ error }) => error === tooMany).length, 5);
+  has(await start(judge, "10.0.0.2"), { status: 429, error: tooMany });
+  assert.equal(sent.length, 0);
+  assert.equal((await start(judge, "10.0.0.3")).status, 200);
+  at("11:00");
+  assert.equal((await start(judge, "10.0.0.2")).status, 200, "a new day");
+  // Nine wrong codes and then the right one: the count starts again.
+  for (let i = 0; i < 9; i += 1) await start({ ...judge, code: WRONG }, "10.0.0.4");
+  assert.equal((await start(judge, "10.0.0.4")).status, 200);
+  has(await start({ ...judge, code: WRONG }, "10.0.0.4"), { status: 403, error: wrongCode });
+  for (const secret of [CODE, WRONG, "10.0.0.2"]) assert.ok(!kept.join("\n").includes(secret), `${secret} was saved or logged`);
+  delete process.env.CALL_JUDGE_CODE;
 
   // Nothing saved or logged holds a phone number, a word of the call or a key.
   const all = kept.join("\n").replace(/[\s-]/g, "");

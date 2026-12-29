@@ -82,6 +82,7 @@ async function main() {
     "reasonSaid", "reasonQuiet", "reasonLast", "reasonChange", "reasonFits", "timePassed", "alertsIphone", "alertsBrowser", "alertsNotSetUp",
     "alertsOff", "alertsPhone", "threeToday", "notReached", "photoType", "photoBroken", "photoTooBig", "photoUnread", "tooManyAsks", "askGone", "pageGone", "ourSide",
     "writeOwner", "writeContact", "writePhone", "writeTask", "writeArea", "writeTime", "writeMax", "callNotSetUp", "callOnlyAgreed", "callHours", "callNotStarted", "callPrivate",
+    "writeCode", "tickAgreed", "callWrongCode", "callTenWrong", "callOnlyMobile",
   ];
   for (const key of written) assert.ok(code.includes(EN[key].replace(ending, "")), `Nothing says "${EN[key]}" any more. Change it in words/ too.`);
 
