@@ -1,4 +1,5 @@
 import type { AskLanguage } from "./asks";
+import type { GuideAnswer } from "./guide";
 import type { HelpAnswer } from "./help";
 import type { ReminderTask } from "./reminders";
 import type { OwnerAsk } from "./store";
@@ -51,7 +52,11 @@ export interface SavedTask {
   askLanguage?: AskLanguage;
   checked?: boolean;          // the user called, and a sensitive ask really came from them
   call?: TaskCall;
+  guide?: TaskGuide;
 }
+
+/** "Find out how": being looked up, or the answer once there is one. */
+export interface TaskGuide { id: string; startedAt: number; answer?: GuideAnswer }
 
 export const STORAGE_KEY = "nirvah.tasks.v1";
 
@@ -214,6 +219,10 @@ export function confirmedFacts(task: SavedTask): string[] {
       .map((step) => `Confirmed: ${step.to} said yes to "${step.text}"`),
   ];
 }
+
+/** Only an open task that has to be done. The words of a sensitive ask never leave the phone. */
+export const canFindOut = (task: SavedTask) =>
+  !task.understood.sensitive && !task.understood.tell && topicOf(task) !== "" && !["ready_to_tell", "closed"].includes(taskState(task));
 
 /** "Call for me" is only for work that is still open, and never for a secret, a payment or passing on a message. */
 export function canCall(task: SavedTask): boolean {

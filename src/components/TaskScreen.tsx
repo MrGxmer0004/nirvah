@@ -10,6 +10,7 @@ import { useWide } from "@/lib/useLaptop";
 import { canGetLink, closeTask, markDoneByUser, mustCheckFirst, replyForPage, taskState, topicOf, updateStep, type SavedStep, type SavedTask } from "@/lib/tasks";
 import { CalendarButton } from "./CalendarButton";
 import { CallForMe } from "./CallForMe";
+import { FindOutHow } from "./FindOutHow";
 import { ArrowLeftIcon, ClockIcon, TickIcon } from "./icons";
 import { EditMessage, MessageCard } from "./MessageCard";
 import { RemindMe } from "./RemindMe";
@@ -174,6 +175,7 @@ export function TaskScreen({ task }: { task: SavedTask }) {
             onAction={(action) => changeTask(task.id, (current) => updateStep(current, step.id, action))}
           />
         ))}
+        <FindOutHow task={task} />
         <CallForMe task={task} />
         {canRemind && task.remind && !wide && <RemindMe task={task} />}
         {task.steps.length === 0 && !adding && (
