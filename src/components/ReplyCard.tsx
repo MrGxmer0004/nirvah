@@ -1,19 +1,23 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button, Card } from "./ui";
+import { useText } from "@/lib/language";
+import { NameFix } from "./NameFix";
+import { PauseIcon, PlayIcon } from "./icons";
+import { Button, Card, quoteStyle } from "./ui";
 
-export function ReplyCard({
-  name,
-  text,
-  audioBase64,
-  onTold,
-}: {
+/** The reply to read and hear before it goes out. */
+export function ReplyCard({ name, text, audioBase64, people, working, onNameSaved }: {
   name: string;
   text: string;
   audioBase64: string | null;
-  onTold: () => void;
+  /** Whose names the voice says. */
+  people: string[];
+  working: boolean;
+  onNameSaved: () => void;
 }) {
+  const { t } = useText();
+  const [fixing, setFixing] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   // The words still work when this browser can't play the audio.
@@ -26,8 +30,8 @@ export function ReplyCard({
   }
 
   return (
-    <Card aria-label={`Reply for ${name}`} className="flex flex-col gap-5">
-      <p className="text-3xl leading-snug font-semibold break-words" lang={/\p{Script=Devanagari}/u.test(text) ? "hi" : undefined}>
+    <Card aria-label={t("replyFor", { name })} className="flex flex-col gap-5">
+      <p className={quoteStyle} lang={/\p{Script=Devanagari}/u.test(text) ? "hi" : undefined}>
         {text}
       </p>
       {audioBase64 && !broken ? (
@@ -40,15 +44,18 @@ export function ReplyCard({
             onEnded={() => setPlaying(false)}
             onError={() => setBroken(true)}
           />
-          <Button look="main" className="min-h-16 text-xl" onClick={toggle}>
-            <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
-            {playing ? "Pause" : `Play it to ${name}`}
-          </Button>
+          <div className="grid grid-cols-2 gap-3">
+            <Button className="px-3!" onClick={toggle}>
+              {playing ? <PauseIcon /> : <PlayIcon />}
+              {t(playing ? "pause" : "listenFirst")}
+            </Button>
+            <Button className="px-3!" aria-expanded={fixing} disabled={working} onClick={() => setFixing(!fixing)}>{t("nameWrong")}</Button>
+          </div>
+          {fixing && <NameFix people={people} working={working} onSaved={onNameSaved} onCancel={() => setFixing(false)} />}
         </>
       ) : (
-        <p role="status" className="rounded-2xl bg-accent-soft px-4 py-3">Read this out to {name}</p>
+        <p role="status" className="rounded-box bg-accent-soft px-4 py-3">{t("readOut", { name })}</p>
       )}
-      <Button className="w-full" onClick={onTold}>Told them</Button>
     </Card>
   );
 }

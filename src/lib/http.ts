@@ -19,6 +19,7 @@ export async function fromStore(work: () => Promise<object>): Promise<Response> 
     return Response.json(await work(), { headers });
   } catch (error) {
     if (error instanceof StoreError) return Response.json({ error: error.message }, { status: error.status, headers });
+    if (error instanceof SarvamError) return sarvamFailed(error);
     // The client's own message repeats the whole command, with the ask in it.
     const detail = error instanceof Error ? `${error.name}: ${error.message.split(", command was")[0].slice(0, 200)}` : "unknown";
     console.error(`Storage failed. ${detail}`);

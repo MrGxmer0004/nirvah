@@ -2,11 +2,12 @@
 import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import type { Ask, AskLanguage, AskStatus } from "./asks";
+import { indiaDay } from "./indiaTime";
 
-const DAY_SECONDS = 24 * 60 * 60;
-const KEEP_SECONDS = 30 * DAY_SECONDS;
+export const DAY_SECONDS = 24 * 60 * 60;
+export const KEEP_SECONDS = 30 * DAY_SECONDS;
 const ASKS_A_DAY = 10;
-const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const VOICE_WAIT_SECONDS = 60;
 
 /** An error whose message is safe to show to a person. */
 export class StoreError extends Error {
@@ -37,7 +38,7 @@ export type AskAnswer =
 // ---- The two places data can be kept ----
 
 /** The Redis database is shared with another project, so every key says that it is ours. */
-type Key = `nirvah:${string}`;
+export type Key = `nirvah:${string}`;
 
 interface Database {
   get(key: Key): Promise<string | null>;
@@ -51,6 +52,7 @@ interface Database {
   addToSet(key: Key, member: string, seconds: number): Promise<void>;
   removeFromSet(key: Key, members: string[]): Promise<void>;
   setMembers(key: Key): Promise<string[]>;
+  remove(keys: Key[]): Promise<void>;
 }
 
 function redisDatabase(url: string, token: string): Database {
@@ -73,6 +75,7 @@ function redisDatabase(url: string, token: string): Database {
     },
     removeFromSet: async (key, members) => void (await redis.srem(key, ...members)),
     setMembers: (key) => redis.smembers(key),
+    remove: async (keys) => void (await redis.del(...keys)),
   };
 }
 
@@ -111,6 +114,7 @@ function memoryDatabase(): Database {
     },
     removeFromSet: async (key, members) => members.forEach((member) => (live(key)?.value as Set<string> | undefined)?.delete(member)),
     setMembers: async (key) => [...((live(key)?.value as Set<string> | undefined) ?? [])],
+    remove: async (keys) => keys.forEach((key) => entries.delete(key)),
   };
 }
 
@@ -127,7 +131,7 @@ function redisKeys(): { url: string; token: string } | null {
 // Next.js bundles each route on its own, so the shared copy has to live outside this file.
 const shared = globalThis as typeof globalThis & { nirvahDatabase?: Database };
 
-function database(): Database {
+export function database(): Database {
   if (!shared.nirvahDatabase) {
     const keys = redisKeys();
     if (!keys) console.warn("No Redis keys found: asks are kept in memory and are lost on restart.");
@@ -138,13 +142,13 @@ function database(): Database {
 
 // ---- Codes and keys ----
 
-function randomCode(bytes: number): string {
+export function randomCode(bytes: number): string {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString("base64url");
 }
 
 /** 24 characters. */
 const newCode = () => randomCode(18);
-const looksLikeCode = (code: string) => /^[\w-]{16,64}$/.test(code);
+export const looksLikeCode = (code: string) => /^[\w-]{16,64}$/.test(code);
 
 const KEYS = {
   owner: (keyHash: string): Key => `nirvah:owner:${keyHash}`,         // the ask code of this owner
@@ -152,16 +156,16 @@ const KEYS = {
   asks: (askCode: string): Key => `nirvah:asks:${askCode}`,           // set of ask ids
   ask: (id: string): Key => `nirvah:ask:${id}`,                       // SavedAsk
   status: (statusCode: string): Key => `nirvah:status:${statusCode}`, // the ask id
-  today: (askCode: string): Key => `nirvah:count:${askCode}:${indiaDay()}`,
+  today: (askCode: string): Key => `nirvah:count:${askCode}:${indiaDay(Date.now())}`,
+  voice: (id: string): Key => `nirvah:voice:${id}`,                   // the spoken reply, base64 MP3
+  voiceTurn: (id: string): Key => `nirvah:voice-turn:${id}`,          // who is making it now
 };
-
-const indiaDay = () => new Date(Date.now() + INDIA_OFFSET_MS).toISOString().slice(0, 10);
 
 interface Link { name: string; keyHash: string }
 interface SavedAsk { askCode: string; ask: Ask }
 
-/** Only this hash is stored, so the database never holds a working owner key. */
-const hashOf = (ownerKey: string) => createHash("sha256").update(ownerKey).digest("hex");
+/** Only this hash is stored, so the database never holds a working owner key or phone key. */
+export const hashOf = (ownerKey: string) => createHash("sha256").update(ownerKey).digest("hex");
 
 async function readLink(askCode: string): Promise<Link> {
   const saved = looksLikeCode(askCode) ? await database().get(KEYS.link(askCode)) : null;
@@ -205,6 +209,11 @@ export async function createOwner(name: string): Promise<{ ownerKey: string; ask
 
 export async function ownerName(askCode: string): Promise<string> {
   return (await readLink(askCode)).name;
+}
+
+/** The user's own first name, for whoever holds the owner key. */
+export async function nameOfOwner(ownerKey: string): Promise<string> {
+  return ownerName(await askCodeOf(ownerKey));
 }
 
 export type NewAsk = Pick<Ask, "from" | "language" | "text" | "suggestedAt" | "tellMe">;
@@ -282,11 +291,15 @@ export async function answerAsk(ownerKey: string, id: string, answer: AskAnswer)
   return forOwner(ask);
 }
 
-export async function readStatus(statusCode: string): Promise<StatusView> {
+async function askOfStatus(statusCode: string): Promise<SavedAsk> {
   const id = looksLikeCode(statusCode) ? await database().get(KEYS.status(statusCode)) : null;
   const json = id ? await database().get(KEYS.ask(id)) : null;
   if (!json) throw new StoreError("This page is not here any more. Asks are deleted after 30 days.", 404);
-  const { askCode, ask } = JSON.parse(json) as SavedAsk;
+  return JSON.parse(json) as SavedAsk;
+}
+
+export async function readStatus(statusCode: string): Promise<StatusView> {
+  const { askCode, ask } = await askOfStatus(statusCode);
   const { name } = await readLink(askCode);
   // Named one by one, so a field added to Ask later never reaches the asker by accident.
   return {
@@ -296,4 +309,25 @@ export async function readStatus(statusCode: string): Promise<StatusView> {
     promisedAt: ask.status === "promised" ? ask.promisedAt : null,
     replyText: ask.status === "done" || ask.status === "declined" ? ask.replyText : null,
   };
+}
+
+/** The voice of a done ask's saved reply. Made on the first tap, then kept as long as the ask itself. */
+export async function replyVoice(
+  statusCode: string,
+  make: (text: string, language: AskLanguage) => Promise<string>,
+): Promise<string> {
+  const { ask } = await askOfStatus(statusCode);
+  if (ask.status !== "done" || !ask.replyText) {
+    throw new StoreError("There is no voice for this one.", 404);
+  }
+  const saved = await database().get(KEYS.voice(ask.id));
+  if (saved) return saved;
+  // Only one request at a time may pay for a voice, however often the button is tapped.
+  if ((await database().count(KEYS.voiceTurn(ask.id), VOICE_WAIT_SECONDS)) > 1) {
+    throw new StoreError("The voice is being made. Try again in a minute.", 409);
+  }
+  const audio = await make(ask.replyText, ask.language);
+  const secondsLeft = Math.ceil((new Date(ask.createdAt).getTime() - Date.now()) / 1000) + KEEP_SECONDS;
+  if (secondsLeft > 0) await database().set(KEYS.voice(ask.id), audio, secondsLeft);
+  return audio;
 }

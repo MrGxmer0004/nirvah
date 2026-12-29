@@ -1,14 +1,52 @@
 "use client";
 
 import { useState } from "react";
-import { buildSmsLink } from "@/lib/sms";
+import { useText } from "@/lib/language";
+import { canShareFile, voiceNote } from "@/lib/voiceNote";
+import { MessageLink } from "./MessageLink";
 import { SentQuestion } from "./SentQuestion";
-import { Button, buttonStyles } from "./ui";
+import { CopyIcon, ShareIcon } from "./icons";
+import { Button, Problem, buttonStyles } from "./ui";
 
-/** Sends the person who asked the exact words of the reply, from the user's own phone. */
-export function SendReply({ name, text, onSent }: { name: string; text: string; onSent: () => void }) {
+/** Sends the reply to the person who asked, from the user's own phone: as a voice note, or as the exact words. */
+export function SendReply({
+  name,
+  text,
+  audioBase64,
+  isMain,
+  toldLabel,
+  working,
+  onSent,
+}: {
+  name: string;
+  text: string;
+  audioBase64: string | null;
+  /** Sending is the next step. False while the voice still has to be made. */
+  isMain: boolean;
+  /** For telling them in another way. */
+  toldLabel?: string;
+  working: boolean;
+  onSent: () => void;
+}) {
+  const { t } = useText();
   const [asking, setAsking] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [file] = useState(() => {
+    const note = audioBase64 ? voiceNote(audioBase64) : null;
+    return note && canShareFile(note) ? note : null;
+  });
+  const voice = failed ? null : file;
+
+  async function share(note: File) {
+    try {
+      await navigator.share({ files: [note] });
+      setAsking(true);
+    } catch (error) {
+      // Closing the share sheet is not a problem.
+      if (!(error instanceof DOMException && error.name === "AbortError")) setFailed(true);
+    }
+  }
 
   async function copy() {
     try {
@@ -33,13 +71,20 @@ export function SendReply({ name, text, onSent }: { name: string; text: string; 
     );
   }
 
+  // No number is saved for the person who asked: the user picks them in the messages app, or in WhatsApp.
+  const message = (look: string) => (
+    <MessageLink className={look} text={text} label={t("sendAsMessage")} onClick={() => setAsking(true)} />
+  );
   return (
-    <div role="group" aria-label={`Message to ${name}`} className="grid grid-cols-[2fr_1fr] gap-3">
-      {/* No number is saved for the person who asked: the user picks them in the messages app. */}
-      <a className={buttonStyles.second} href={buildSmsLink("", text)} onClick={() => setAsking(true)}>
-        Send as a message
-      </a>
-      <Button onClick={copy}>Copy</Button>
+    <div role="group" aria-label={t("sendItTo", { name })} className="flex flex-col gap-3">
+      {failed && <Problem>{t("voiceNoteFailed")}</Problem>}
+      {voice && <Button look="main" onClick={() => share(voice)}><ShareIcon />{t("sendVoiceNote")}</Button>}
+      {isMain && !voice && message(buttonStyles.main)}
+      <div className="flex flex-wrap gap-3">
+        {(voice || !isMain) && message(`${buttonStyles.second} grow px-3!`)}
+        <Button className="grow px-3!" onClick={copy}><CopyIcon />{t("copy")}</Button>
+      </div>
+      {toldLabel && <Button className="wrap-anywhere" disabled={working} onClick={onSent}>{toldLabel}</Button>}
     </div>
   );
 }

@@ -1,42 +1,93 @@
 "use client";
 
-import { useState } from "react";
-import { post, problemText } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { post } from "@/lib/api";
+import { NO_ANSWERS, whatIsMissing, withAnswers, type Answers, type Missing } from "@/lib/clarify";
+import { fromIndia, inDays } from "@/lib/indiaTime";
+import { useText } from "@/lib/language";
+import { addWords } from "@/lib/recording";
+import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import type { Understood } from "@/lib/types";
-import { HoldToSpeak } from "./HoldToSpeak";
-import { Button, Problem, fieldStyle } from "./ui";
+import { OwnIdea, WhatToDo, WhoAsked } from "./Questions";
+import type { Suggestion } from "./SuggestedTime";
+import { TapToSpeak } from "./TapToSpeak";
+import { ArrowRightIcon, CameraIcon, Spinner } from "./icons";
+import { Accented, Button, Problem, fieldStyle, titleStyle } from "./ui";
 
 const MAX_LENGTH = 1000;
-const OWN_WISH = /\b(mere liye|mujhe .*chahiye|for me|i want|i need)\b|मेरे लिए|मुझे .*चाहिए/i;
+const MAX_NAME = 40;
+const MAX_PHOTO_LENGTH = 900; // leaves room for who asked
+
+// In English only: the start of a sentence works in English word order.
+const STARTERS = ["Mummy asked me to ", "My friend needs "];
+
+/** The one thing that is asked for now, with everything known so far. */
+interface Asking { missing: Missing; understood: Understood; answers: Answers; own?: Suggestion }
+
+/** The user's words, kept in the box, together with their answers. */
+const recapOf = (text: string, photo: boolean, answers: Answers) =>
+  photo ? `${answers.askedBy.trim()} asked me: ${withAnswers(text, { ...answers, askedBy: "" })}` : withAnswers(text, answers);
 
 export function AskScreen({
-  initialText,
+  big,
+  text,
+  onText: setText,
   onUnderstood,
 }: {
-  initialText: string;
+  /** The first thing on the page, or a box opened further down it. */
+  big: boolean;
+  text: string;
+  onText: (change: (current: string) => string) => void;
   onUnderstood: (transcript: string, understood: Understood) => void;
 }) {
-  const [text, setText] = useState(initialText);
+  const { t, language, known, problem: problemText } = useText();
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState("");
-  const [nothing, setNothing] = useState("");
+  const [inputProblem, setInputProblem] = useState(""); // from the microphone or the photo
+  const [reading, setReading] = useState(false);
+  // Set once a photo has been read. It shows what was asked, but not who asked.
+  const [fromPhoto, setFromPhoto] = useState<{ cut: boolean } | null>(null);
+  const [askedBy, setAskedBy] = useState("");
+  const photo = useRef<HTMLInputElement>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const busy = working || reading;
+  const ready = text.trim() !== "" && (!fromPhoto || askedBy.trim() !== "");
+  const [asking, setAsking] = useState<Asking | null>(null);
 
-  async function submit() {
-    const transcript = text.trim();
-    if (!transcript || working) return;
+  // A starter never replaces the user's own words.
+  const canStart = language === "en-IN" && !fromPhoto && !asking && (text.trim() === "" || STARTERS.includes(text));
+
+  /** Fills the box, with the cursor where the user goes on. */
+  function start(starter: string) {
+    setText(() => starter);
+    const box = document.getElementById("recap") as HTMLTextAreaElement | null;
+    box?.focus();
+    requestAnimationFrame(() => box?.setSelectionRange(starter.length, starter.length));
+  }
+
+  const Heading = big ? "h1" : "h2";
+  const heading = useRef<HTMLHeadingElement>(null);
+  const openedLater = useRef(!big);
+  useEffect(() => {
+    if (!openedLater.current) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView();
+  }, []);
+
+  async function submit(answers: Answers = { ...NO_ANSWERS, askedBy: fromPhoto ? askedBy : "" }) {
+    if (!ready || busy || speaking) return;
+    const transcript = recapOf(text, fromPhoto !== null, answers);
     setWorking(true);
     setProblem("");
-    setNothing("");
+    setInputProblem("");
     try {
-      const understood = await post<Understood>("/api/understand", { transcript });
-      if (understood.hasRequest) onUnderstood(transcript, understood);
-      else {
-        setNothing(
-          OWN_WISH.test(transcript)
-            ? "Nirvah only handles what someone else asked you to do."
-            : "Nothing to do. Enjoy your evening.",
-        );
-      }
+      const { mentioned, ...found } = await post<Understood>("/api/understand", { transcript, askedBy: answers.askedBy });
+      // What the user typed as the task is a task, whatever the model makes of it.
+      const understood = { ...found, summary: found.summary || answers.task };
+      const missing = whatIsMissing(transcript, understood);
+      if (!missing) onUnderstood(transcript, understood);
+      else if (missing === "own") await askOwn(understood);
+      else setAsking({ missing, understood: { ...understood, mentioned }, answers });
     } catch (error) {
       setProblem(problemText(error));
     } finally {
@@ -44,46 +95,156 @@ export function AskScreen({
     }
   }
 
+  function answerWho(name: string) {
+    if (!asking) return;
+    const answers = { ...asking.answers, askedBy: name };
+    // Nothing new can be worked out until the user has said what it is about.
+    const known = asking.understood.summary !== "" || !asking.understood.hasRequest;
+    if (known) submit(answers);
+    else setAsking({ ...asking, missing: "task", answers });
+  }
+
+  /** The user's own idea: no task, but a time for their calendar. */
+  async function askOwn(understood: Understood) {
+    setWorking(true);
+    const now = Date.now();
+    const own = await post<Omit<Suggestion, "now">>("/api/suggest-time", { summary: understood.summary || text.trim(), dueSpoken: understood.dueSpoken })
+      .catch(() => ({ at: fromIndia(`${inDays(1, now)}T18:00`), reason: "" }));
+    setAsking({ missing: "own", understood, answers: NO_ANSWERS, own: { ...own, now } });
+    setWorking(false);
+  }
+
+  async function read(chosen: File) {
+    setReading(true);
+    setInputProblem("");
+    setProblem("");
+    setAsking(null);
+    try {
+      const form = new FormData();
+      form.append("file", await shrinkPhoto(chosen));
+      const { text: found } = await post<{ text: string }>("/api/read-photo", form);
+      const all = text.trim() ? `${text.trim()}\n${found}` : found;
+      setText(() => all.slice(0, MAX_PHOTO_LENGTH));
+      setFromPhoto({ cut: all.length > MAX_PHOTO_LENGTH });
+    } catch (error) {
+      // These say what to do next, so they need no "Try again" in front.
+      setInputProblem((error instanceof Error && known(error.message)) || problemText(error));
+    } finally {
+      setReading(false);
+    }
+  }
+
+  const who = asking?.missing === "asker";
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-    >
-      <label htmlFor="recap" className="text-3xl leading-tight font-bold">
-        Did someone ask you for something?
-      </label>
-      <textarea
-        id="recap"
-        className={`${fieldStyle} min-h-36 resize-none`}
-        placeholder="Say who asked, what they need, and by when"
-        value={text}
-        maxLength={MAX_LENGTH}
-        disabled={working}
-        onChange={(event) => {
-          setText(event.target.value);
-          setNothing("");
+    <div className="flex flex-col gap-4">
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!asking) submit();
         }}
-      />
-      <HoldToSpeak
-        disabled={working}
-        onProblem={setProblem}
-        onText={(spoken) => {
-          setNothing("");
-          setText((typed) => (typed.trim() ? `${typed.trim()} ${spoken}` : spoken).slice(0, MAX_LENGTH));
-        }}
-      />
-      {problem && <Problem>{problem}</Problem>}
-      {nothing && (
-        <p role="status" className="rounded-2xl bg-good-soft px-4 py-3 text-good">
-          {nothing}
-        </p>
+      >
+        <div className="flex flex-col gap-2">
+          <Heading ref={heading} tabIndex={-1} className={`scroll-mt-6 outline-none! ${big ? titleStyle : "font-serif text-[1.75rem] leading-tight"}`}>
+            <label htmlFor="recap">
+              <Accented text={t("askedTitle")} accent={t("askedAccent")} />
+            </label>
+          </Heading>
+          <p className="text-soft">{t("askedHint")}</p>
+        </div>
+        <textarea
+          id="recap"
+          className={`${fieldStyle} resize-none ${fromPhoto ? "field-sizing-content max-h-96 min-h-56" : "min-h-32"}`}
+          placeholder={t("askedExample")}
+          aria-describedby={fromPhoto ? undefined : "recap-how"}
+          value={text}
+          maxLength={fromPhoto ? MAX_PHOTO_LENGTH : MAX_LENGTH}
+          disabled={busy}
+          onChange={(event) => {
+            const typed = event.target.value;
+            setText(() => typed);
+            setAsking(null);
+          }}
+        />
+        {!fromPhoto && <p id="recap-how" className="-mt-2 text-soft">{t("askedHow")}</p>}
+        {canStart && (
+          <div className="flex flex-wrap gap-3">
+            {STARTERS.map((starter) => <Button key={starter} className="grow px-3!" disabled={busy} onClick={() => start(starter)}>{starter.trim()}…</Button>)}
+          </div>
+        )}
+        {fromPhoto && (
+          <p role="status" className="text-soft">
+            {t(fromPhoto.cut ? "photoCut" : "photoCheck")}
+          </p>
+        )}
+        {/* While a question is open, only the user's words stay above it. */}
+        {!asking && (
+          <>
+            <TapToSpeak
+              language={language}
+              disabled={busy}
+              onBusy={setSpeaking}
+              onProblem={setInputProblem}
+              onText={(spoken) => setText((typed) => addWords(typed, spoken, fromPhoto ? MAX_PHOTO_LENGTH : MAX_LENGTH))}
+            />
+            <input
+              ref={photo}
+              type="file"
+              accept="image/jpeg,image/png"
+              className="hidden"
+              aria-hidden="true"
+              tabIndex={-1}
+              onChange={(event) => {
+                const chosen = event.target.files?.[0];
+                event.target.value = ""; // so the same photo can be picked again
+                if (chosen) read(chosen);
+              }}
+            />
+            <Button className="w-full" disabled={busy || speaking} aria-live="polite" onClick={() => photo.current?.click()}>
+              {reading ? <><Spinner />{t("readingPhoto")}</> : <><CameraIcon />{t(fromPhoto ? "addAnotherPhoto" : "addPhoto")}</>}
+            </Button>
+            {reading && <p className="text-center text-soft">{t("halfMinute")}</p>}
+            <p className="text-soft">
+              {t("photoNote")}
+            </p>
+            {inputProblem && (
+              <div className="flex flex-col gap-3">
+                <Problem>{inputProblem}</Problem>
+                <Button onClick={() => document.getElementById("recap")?.focus()}>{t("typeInstead")}</Button>
+              </div>
+            )}
+            {fromPhoto && (
+              <label className="fade-in flex flex-col gap-2">
+                <span className="font-serif text-[1.75rem] leading-tight">{t("whoAskedYou")}</span>
+                <input
+                  className={fieldStyle}
+                  placeholder={t("whoExample")}
+                  value={askedBy}
+                  maxLength={MAX_NAME}
+                  disabled={busy}
+                  onChange={(event) => setAskedBy(event.target.value)}
+                />
+              </label>
+            )}
+            {problem && <Problem>{problem}</Problem>}
+            <Button type="submit" look="main" disabled={busy || speaking || !ready}>
+              {working ? <><Spinner />{t("workingOut")}</> : <>{t("goOn")}<ArrowRightIcon /></>}
+            </Button>
+          </>
+        )}
+      </form>
+      {asking && problem && <Problem>{problem}</Problem>}
+      {who && (
+        <WhoAsked mentioned={asking.understood.mentioned ?? []} working={working} onAnswer={answerWho} onNobody={() => askOwn(asking.understood)} />
       )}
-      <Button type="submit" look="main" disabled={working || !text.trim()}>
-        {working ? "Working it out…" : "Continue"}
-      </Button>
-    </form>
+      {asking?.missing === "task" && <WhatToDo working={working} onAnswer={(task) => submit({ ...asking.answers, task })} />}
+      {asking?.own && <OwnIdea summary={asking.understood.summary || text.trim()} suggestion={asking.own} onAsked={() => setAsking({ ...asking, missing: "asker", own: undefined })} />}
+      {asking?.missing === "nothing" && (
+        <>
+          <p role="status" className="rounded-box bg-good-soft px-4 py-3 text-good">{t("nothingToDo")}</p>
+          <Button onClick={() => setAsking({ ...asking, missing: "asker" })}>{t("someoneAsked")}</Button>
+        </>
+      )}
+    </div>
   );
 }

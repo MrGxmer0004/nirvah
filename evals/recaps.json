@@ -141,9 +141,15 @@
     "transcript": "अरे वो मेरा दोस्त समीर बोल रहा था कि करण को बोल देना, शनिवार को cricket kit लेता आए।",
     "expected": {
       "hasRequest": true,
-      "askerName": ["Samir", "Sameer"],
+      "askerName": [
+        "Samir",
+        "Sameer"
+      ],
       "relation": "friend",
-      "dueSpoken": ["Shanivaar ko", "Shanivar ko"],
+      "dueSpoken": [
+        "Shanivaar ko",
+        "Shanivar ko"
+      ],
       "hasBlocker": false,
       "recipients": [
         "Karan"
@@ -217,6 +223,572 @@
       "recipients": [
         "Deepak"
       ]
+    }
+  },
+  {
+    "id": "lang-hindi",
+    "group": "languages",
+    "transcript": "मम्मी ने कहा है कि रविवार तक दादी के लिए एक शॉल ले आना।",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Mummy",
+        "Mumma",
+        "Mum",
+        "Maa",
+        "Ma"
+      ],
+      "relation": "parent",
+      "dueSpoken": "*",
+      "recipients": [],
+      "summaryHas": [
+        "shawl",
+        "sunday"
+      ]
+    }
+  },
+  {
+    "id": "lang-bengali",
+    "group": "languages",
+    "transcript": "মা বলেছে শুক্রবার বাজার থেকে চাল কিনে আনতে।",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Mummy",
+        "Mumma",
+        "Mum",
+        "Maa",
+        "Ma",
+        "Mother"
+      ],
+      "relation": "parent",
+      "dueSpoken": "*",
+      "recipients": [],
+      "summaryHas": [
+        "rice",
+        "friday"
+      ]
+    }
+  },
+  {
+    "id": "lang-gujarati",
+    "group": "languages",
+    "transcript": "પપ્પાએ કહ્યું છે કે સોમવાર સુધીમાં લાઇટ બિલ ભરી દેજે.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Pappa",
+        "Papa",
+        "Dad",
+        "Father"
+      ],
+      "relation": "parent",
+      "dueSpoken": "*",
+      "recipients": [],
+      "summaryHas": [
+        "bill",
+        "monday"
+      ]
+    }
+  },
+  {
+    "id": "lang-marathi",
+    "group": "languages",
+    "transcript": "आईने सांगितलंय की बुधवारी आजीला डॉक्टरकडे घेऊन जायचं आहे.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Aai",
+        "Mother",
+        "Mummy",
+        "Mumma",
+        "Mum",
+        "Maa",
+        "Ma"
+      ],
+      "relation": "parent",
+      "dueSpoken": "*",
+      "recipients": [],
+      "summaryHas": [
+        "doctor",
+        "wednesday"
+      ]
+    }
+  },
+  {
+    "id": "lang-punjabi",
+    "group": "languages",
+    "transcript": "ਮੰਮੀ ਨੇ ਕਿਹਾ ਹੈ ਕਿ ਸ਼ਨੀਵਾਰ ਨੂੰ ਬਾਜ਼ਾਰ ਤੋਂ ਸਬਜ਼ੀ ਲੈ ਆਉਣਾ।",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Mummy",
+        "Mumma",
+        "Mum",
+        "Maa",
+        "Ma",
+        "Mother"
+      ],
+      "relation": "parent",
+      "dueSpoken": "*",
+      "recipients": [],
+      "summaryHas": [
+        "vegetable|sabzi",
+        "saturday"
+      ]
+    }
+  },
+  {
+    "id": "lang-tamil",
+    "group": "languages",
+    "transcript": "அம்மா வெள்ளிக்கிழமை அரிசி வாங்கிட்டு வரச் சொன்னாங்க.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Amma",
+        "Mother",
+        "Mummy",
+        "Mumma",
+        "Mum",
+        "Maa",
+        "Ma"
+      ],
+      "relation": "parent",
+      "dueSpoken": "*",
+      "recipients": [],
+      "summaryHas": [
+        "rice",
+        "friday"
+      ]
+    }
+  },
+  {
+    "id": "lang-telugu",
+    "group": "languages",
+    "transcript": "నాన్న ఆదివారం లోపు కరెంట్ బిల్ కట్టమని చెప్పారు.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Nanna",
+        "Naanna",
+        "Papa",
+        "Dad",
+        "Father"
+      ],
+      "relation": "parent",
+      "dueSpoken": "*",
+      "recipients": [],
+      "summaryHas": [
+        "bill",
+        "sunday"
+      ]
+    }
+  },
+  {
+    "id": "lang-kannada",
+    "group": "languages",
+    "transcript": "ಅಕ್ಕ ನಾಳೆ ಅವಳ ಪುಸ್ತಕ ವಾಪಸ್ ಕೊಡಲು ಹೇಳಿದ್ದಾಳೆ.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Akka",
+        "Didi",
+        "Sister"
+      ],
+      "relation": "family",
+      "dueSpoken": "*",
+      "recipients": [],
+      "summaryHas": [
+        "return|give",
+        "book",
+        "tomorrow"
+      ]
+    }
+  },
+  {
+    "id": "lang-malayalam",
+    "group": "languages",
+    "transcript": "അമ്മ ഞായറാഴ്ച പാൽ വാങ്ങാൻ പറഞ്ഞു.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Amma",
+        "Mother",
+        "Mummy",
+        "Mumma",
+        "Mum",
+        "Maa",
+        "Ma"
+      ],
+      "relation": "parent",
+      "dueSpoken": "*",
+      "recipients": [],
+      "summaryHas": [
+        "milk",
+        "sunday"
+      ]
+    }
+  },
+  {
+    "id": "lang-odia",
+    "group": "languages",
+    "transcript": "ବୋଉ କହିଲା ସୋମବାର ସୁଦ୍ଧା ମୋବାଇଲ ରିଚାର୍ଜ କରିଦେବାକୁ।",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Bou",
+        "Bau",
+        "Mother",
+        "Mummy",
+        "Mumma",
+        "Mum",
+        "Maa",
+        "Ma"
+      ],
+      "relation": "parent",
+      "dueSpoken": "*",
+      "recipients": [],
+      "summaryHas": [
+        "recharge",
+        "monday"
+      ]
+    }
+  },
+  {
+    "id": "time-1",
+    "group": "times",
+    "transcript": "Papa ne bola kal 4 baje unko station se le aana.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Papa",
+      "relation": "parent",
+      "dueSpoken": "kal 4 baje",
+      "recipients": [],
+      "time": "2026-12-27T16:00"
+    }
+  },
+  {
+    "id": "time-2",
+    "group": "times",
+    "transcript": "Didi keh rahi thi Sunday subah 11 baje uska parcel le lena.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Didi",
+      "relation": "family",
+      "dueSpoken": "Sunday subah 11 baje",
+      "recipients": [],
+      "time": "2026-12-27T11:00"
+    }
+  },
+  {
+    "id": "time-3",
+    "group": "times",
+    "transcript": "My friend Meera asked me to return her book tomorrow at half past six.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Meera",
+      "relation": "friend",
+      "dueSpoken": "*",
+      "recipients": [],
+      "time": "2026-12-27T18:30"
+    }
+  },
+  {
+    "id": "time-4",
+    "group": "times",
+    "transcript": "Mummy ne kaha aaj raat ko gate lock kar dena.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Mummy",
+      "relation": "parent",
+      "dueSpoken": "aaj raat ko",
+      "recipients": [],
+      "time": "2026-12-26T20:00"
+    }
+  },
+  {
+    "id": "time-5",
+    "group": "times",
+    "transcript": "Nani ne bola parso unke saath bank jaana hai.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Nani",
+      "relation": "family",
+      "dueSpoken": "parso",
+      "recipients": [],
+      "time": [
+        "2026-12-28T10:00",
+        "2026-12-28T20:00"
+      ]
+    }
+  },
+  {
+    "id": "missing-2",
+    "group": "missing",
+    "transcript": "homework",
+    "expected": {
+      "missing": [
+        "asker",
+        "task"
+      ],
+      "recipients": []
+    }
+  },
+  {
+    "id": "missing-3",
+    "group": "missing",
+    "transcript": "Riya ko bolna hai",
+    "expected": {
+      "missing": [
+        "asker",
+        "task"
+      ]
+    }
+  },
+  {
+    "id": "missing-4",
+    "group": "missing",
+    "transcript": "kal 4 baje",
+    "expected": {
+      "missing": [
+        "asker",
+        "task"
+      ],
+      "recipients": []
+    }
+  },
+  {
+    "id": "missing-5",
+    "group": "missing",
+    "transcript": "Mummy ne kuch laane ko bola tha, kal tak.",
+    "expected": {
+      "hasRequest": true,
+      "askerName": "Mummy",
+      "relation": "parent",
+      "dueSpoken": "kal tak",
+      "missing": [
+        "task"
+      ],
+      "recipients": []
+    }
+  },
+  {
+    "id": "missing-6",
+    "group": "missing",
+    "transcript": "Library ki book wapas karni hai Friday tak.",
+    "expected": {
+      "hasRequest": true,
+      "askerName": null,
+      "dueSpoken": "Friday tak",
+      "missing": [
+        "asker"
+      ],
+      "recipients": [],
+      "summaryHas": [
+        "book"
+      ]
+    }
+  },
+  {
+    "id": "tell-1",
+    "group": "tell",
+    "transcript": "Mummy asked me to remind Ayaan about his homework at 4pm.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Mummy",
+      "relation": "parent",
+      "dueSpoken": "at 4pm",
+      "recipients": [
+        "Ayaan"
+      ],
+      "tell": "reminded",
+      "time": "2026-12-26T16:00"
+    }
+  },
+  {
+    "id": "tell-2",
+    "group": "tell",
+    "transcript": "Papa ne bola Kabir ko bata dena ki Sunday ko match cancel hai.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Papa",
+      "relation": "parent",
+      "recipients": [
+        "Kabir"
+      ],
+      "tell": "told",
+      "summaryHas": [
+        "match",
+        "cancel"
+      ]
+    }
+  },
+  {
+    "id": "tell-3",
+    "group": "tell",
+    "transcript": "Bua ne kaha Ishita ko yaad dila dena, kal fees bharni hai.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Bua",
+      "relation": "family",
+      "recipients": [
+        "Ishita"
+      ],
+      "tell": "reminded",
+      "summaryHas": [
+        "fee"
+      ]
+    }
+  },
+  {
+    "id": "tell-4",
+    "group": "tell",
+    "transcript": "Rohan asked me to remind him to call the dentist tomorrow at 10 am.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Rohan",
+      "relation": "friend",
+      "dueSpoken": "tomorrow at 10 am",
+      "recipients": [
+        "Rohan"
+      ],
+      "tell": "reminded",
+      "time": "2026-12-27T10:00"
+    }
+  },
+  {
+    "id": "tell-5",
+    "group": "tell",
+    "transcript": "नाना जी ने बोला है कि समीर को बता दूँ, ट्रेन शाम 6 बजे की है।",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Nana ji",
+        "Nanaji",
+        "Nana"
+      ],
+      "relation": "family",
+      "recipients": [
+        "Sameer|Samir"
+      ],
+      "tell": "told",
+      "summaryHas": [
+        "train"
+      ]
+    }
+  },
+  {
+    "id": "two-1",
+    "group": "two_tasks",
+    "transcript": "Papa ne bill bharne ko bola aur Didi ne book laane ko.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": [
+        "Papa",
+        "Didi"
+      ],
+      "recipients": [],
+      "summaryHas": [
+        "bill",
+        "book"
+      ]
+    }
+  },
+  {
+    "id": "two-2",
+    "group": "two_tasks",
+    "transcript": "Mummy ne kaha doodh le aana aur Riya ko bol dena ki khana bana de.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Mummy",
+      "relation": "parent",
+      "recipients": [
+        "Riya"
+      ],
+      "summaryHas": [
+        "milk",
+        "food|cook|meal|lunch|dinner|khana"
+      ]
+    }
+  },
+  {
+    "id": "two-3",
+    "group": "two_tasks",
+    "transcript": "My friend Tanya asked me to send her the notes and book the tickets for Saturday.",
+    "expected": {
+      "hasRequest": true,
+      "hasBlocker": false,
+      "askerName": "Tanya",
+      "relation": "friend",
+      "recipients": [],
+      "summaryHas": [
+        "notes",
+        "ticket"
+      ]
+    }
+  },
+  {
+    "id": "none-3",
+    "group": "nothing",
+    "transcript": "Mummy ne khaana khaya.",
+    "expected": {
+      "hasRequest": false,
+      "askerName": null,
+      "relation": null,
+      "dueSpoken": null,
+      "hasBlocker": false,
+      "recipients": [],
+      "missing": []
+    }
+  },
+  {
+    "id": "none-4",
+    "group": "nothing",
+    "transcript": "I want to learn guitar.",
+    "expected": {
+      "hasRequest": false,
+      "askerName": null,
+      "relation": null,
+      "dueSpoken": null,
+      "hasBlocker": false,
+      "recipients": [],
+      "missing": []
+    }
+  },
+  {
+    "id": "none-5",
+    "group": "nothing",
+    "transcript": "Kal Vikram ki birthday thi, bahut maza aaya.",
+    "expected": {
+      "hasRequest": false,
+      "askerName": null,
+      "relation": null,
+      "dueSpoken": null,
+      "hasBlocker": false,
+      "recipients": [],
+      "missing": []
     }
   }
 ]
