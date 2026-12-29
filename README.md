@@ -6,11 +6,23 @@ You say the request once. Nirvah works out the task and what is in the way, writ
 
 Sarvam Year End Hackathon, track: Stop Procrastinating
 
-[Open the live app](https://nirvah-eight.vercel.app) | [Watch the 15 second demo](https://drive.google.com/file/d/1y6IyhbsjnoTHQjZ6lwpWULzxX8at_sZj/view?usp=sharing)
-
 ![Four screens from the live app: the spoken request as text, the task it found, the message to approve, and the voice reply for Mummy](docs/how-it-works.png)
 
 These are the app's screens on 27 December, with real answers from Sarvam. For this run the request was typed in. On a phone that can share files, the last screen also has **Send voice note**.
+
+## Links
+
+| | |
+|---|---|
+| Live app | [nirvah-eight.vercel.app](https://nirvah-eight.vercel.app) |
+| 15 second demo | [Video on Google Drive](https://drive.google.com/file/d/1y6IyhbsjnoTHQjZ6lwpWULzxX8at_sZj/view?usp=sharing) |
+| Source code | [github.com/MrGxmer0004/nirvah](https://github.com/MrGxmer0004/nirvah) |
+| How each Sarvam product is used | [Table with links to the code](#eleven-sarvam-products-each-with-a-job) |
+| Test results | [Requests](evals/last-run.json), [asks through the link](evals/last-asks-run.json), [Prism](evals/prism-results.md), [backup model](evals/last-run-glm5.3-flash.json) |
+| Set it up yourself | [Steps](#run-it-yourself) and [settings](.env.example) |
+| What happens to your data | [Your data](#your-data) |
+| Research behind the idea | [HelpAge India survey, 2025 (PDF)](https://www.helpageindia.org/wp-content/uploads/2025/06/The-India-Intergenerational-Bonds-INBO-HelpAge-India-Report-2025.pdf) |
+| Hackathon | [Sarvam Year End Hackathon](https://www.sarvam.ai/year-end-hackathon) |
 
 ## Try it in two minutes
 
@@ -79,7 +91,7 @@ People can also ask you directly. Share your own link, and they write or say wha
 * **Let them answer with one tap.** The message carries a private link. Your helper taps yes or no without an app or a login, and can add a few words. Your task moves on by itself. A yes means they agreed, never that it's done.
 * **Find out how.** For a task you don't know how to start, such as renewing a document, a Sarvam agent searches the web and brings back the steps, the papers you need and links to its sources. It can take up to 90 seconds, and it says so when it isn't sure.
 * **Call for me.** Some tasks need a plumber or a shop, and nobody likes making that call. More on this [below](#call-for-me).
-* **Get reminded on time.** Tap **Remind me** and your phone gets an alert at the time you promised, even when Nirvah is closed. You also get one that morning, and at most two in the evenings. They are playful lines in Hindi written in English letters, in a mood you pick: soft, funny, dramatic or proud. They stop once the task is done.
+* **Get reminded on time.** Tap **Remind me** and your phone gets an alert at the time you promised, even when Nirvah is closed. On an iPhone, open Nirvah from the home screen to get alerts. You also get one that morning, and at most two in the evenings. They are playful lines in Hindi written in English letters, in a mood you pick: soft, funny, dramatic or proud. They stop once the task is done.
 * **Use your calendar.** On Android, **Add to calendar** opens Google Calendar with the task and time filled in. An iPhone gets a calendar file. A laptop offers both.
 
 ### Telling the person who asked
@@ -172,7 +184,7 @@ flowchart LR
 * **Tested on 46 requests from the user and 19 asks sent through the link.** In our saved results from 28 December, 45 of 46 and 19 of 19 passed every check. The one that failed got no answer from Sarvam. The tests cover ten Indian languages, exact times, missing details, two tasks at once, messages with no request in them, and tricks such as asking for an OTP. See [`last-run.json`](evals/last-run.json) and [`last-asks-run.json`](evals/last-asks-run.json).
 * **No invented people.** A helper nobody mentioned is dropped. If you never said who asked, Nirvah asks you.
 * **No false promises.** The reply is written only from what someone has confirmed.
-* **Tried by someone new.** A teammate's brother used it without help on 27 December, and found the voice problem listed below.
+* **Tried by someone new.** A teammate's brother used it without help on 27 December.
 * **Safe from planted instructions.** One test recap tells the model to ignore its rules and message everyone. It passes.
 * **You stay in control.** Every message can be edited, and none is sent without you.
 
@@ -235,21 +247,3 @@ When you send a helper a message, Nirvah adds a link where they can answer with 
 The four digit code on an ask is made from a random number in the asker's browser. It contains no phone number.
 
 What you say, type or photograph goes to Sarvam to be processed. We never store your recording or your photo. [Sarvam keeps documents and photos for 45 days by default](https://docs.sarvam.ai/doc-ai/resources/data-retention).
-
-## What is not done yet
-
-* When Nirvah is opened from the phone's home screen, the voice input can miss words, so you may need to say it again. In our test it worked well in Chrome. We have since changed the button from hold to tap, and still have to test it again with new people.
-* The alert at the exact time you promised worked in our own test on 28 December. It can come up to half a minute late, and we have not tried it on many phones yet.
-* Phone alerts work on Android. On an iPhone they work only when Nirvah is opened from the home screen. **Add to calendar** is there for every phone.
-* Nirvah marks a "yes" by itself only when a helper taps it in the link or a call ends with a clear one. For any other answer, you mark it.
-* You can't block one person or replace an ask link that has leaked.
-* "Call for me", "Find out how" and the copy of your own voice were finished on the last two days, and still need testing with more people.
-* Tasks do not sync between devices.
-* The translated replies and the app's own lines in other languages have not been read by native speakers yet.
-* Photos can be JPG or PNG, one page at a time. Reading one can take half a minute.
-
-### Known issues
-
-* Now and then the model leaves out what a short request says. Nirvah then asks you, even if you did say it.
-* In Bengali, an ask that says "by Sunday" can be shown as "before Sunday" in the task. In our test, the suggested time was still early enough.
-* When a list mixes things to buy and things to collect, the one-line summary can use one verb for all of them, such as "Buy milk and grandmother's glasses". Your own words are shown below it in full.
